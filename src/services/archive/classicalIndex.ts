@@ -264,10 +264,14 @@ function buildIndex(works: Work[], failed: string[]): ClassicalIndex {
 }
 
 let indexPromise: Promise<ClassicalIndex> | null = null
+/** Set by a user Retry: the next load must go to the network, not the cache. */
+let forceNetwork = false
 
-/** Drop the memoised index so the next getClassicalIndex() refetches. */
+/** Drop the memoised index so the next getClassicalIndex() fetches from the
+ *  network (a Retry), falling back to the stored copy if that fails. */
 export function resetClassicalIndex(): void {
   indexPromise = null
+  forceNetwork = true
 }
 
 /** Bump when parsing/normalisation or the cached shape changes. */
@@ -281,12 +285,40 @@ interface CachedCatalog {
   failed: string[]
 }
 
-async function loadCachedCatalog(): Promise<CachedCatalog | null> {
+/** How long a stored catalog is trusted before a background refresh. The
+ *  collections are a fixed curated set that changes rarely, and refreshing
+ *  means re-downloading every item's full archive.org metadata. */
+export const CATALOG_REFRESH_MS = 24 * 60 * 60 * 1000
+
+/** Whether a stored catalog should be refreshed in the background: when it
+ *  is older than a day, or when the fetch that produced it had gaps. */
+export function catalogNeedsRefresh(
+  stored: { failed: string[]; savedAt: number },
+  now: number,
+): boolean {
+  return stored.failed.length > 0 || now - stored.savedAt > CATALOG_REFRESH_MS
+}
+
+/** Whether a fresh fetch may replace the stored catalog: never trade a
+ *  complete copy for one with more missing collections. */
+export function catalogShouldReplace(
+  stored: { failed: string[] } | null,
+  fresh: CachedCatalog,
+): boolean {
+  if (fresh.works.length === 0) return false
+  return !stored || fresh.failed.length <= stored.failed.length
+}
+
+async function loadCachedCatalog(): Promise<(CachedCatalog & { savedAt: number }) | null> {
   try {
     const row = await db.cache.get(WORKS_CACHE_KEY)
     const cached = row?.value as CachedCatalog | undefined
     return cached && Array.isArray(cached.works) && cached.works.length > 0
-      ? { works: cached.works, failed: Array.isArray(cached.failed) ? cached.failed : [] }
+      ? {
+          works: cached.works,
+          failed: Array.isArray(cached.failed) ? cached.failed : [],
+          savedAt: row?.savedAt ?? 0,
+        }
       : null
   } catch {
     return null
@@ -317,20 +349,24 @@ async function fetchWorks(): Promise<{ works: Work[]; failed: string[] }> {
 
 /**
  * Load and index the whole classical catalog. Memoised for the session, and
- * persisted to IndexedDB: later sessions boot instantly from the stored works
- * while a background refresh updates the store for next time. (The catalog is
- * a fixed set of curated collections, so a session-stale copy is fine.)
+ * persisted to IndexedDB: later sessions boot instantly from the stored works,
+ * refreshed in the background at most once a day (sooner if the stored copy
+ * has gaps). A Retry (resetClassicalIndex) goes to the network first.
  */
 export function getClassicalIndex(): Promise<ClassicalIndex> {
   if (!indexPromise) {
+    const force = forceNetwork
+    forceNetwork = false
     const promise = (async () => {
       const cached = await loadCachedCatalog()
-      if (cached) {
-        void fetchWorks()
-          .then(({ works, failed }) => {
-            if (works.length > 0) return saveCachedCatalog({ works, failed })
-          })
-          .catch(() => {})
+      if (cached && !force) {
+        if (catalogNeedsRefresh(cached, Date.now())) {
+          void fetchWorks()
+            .then((fresh) => {
+              if (catalogShouldReplace(cached, fresh)) return saveCachedCatalog(fresh)
+            })
+            .catch(() => {})
+        }
         try {
           return buildIndex(cached.works, cached.failed)
         } catch (err) {
@@ -340,9 +376,18 @@ export function getClassicalIndex(): Promise<ClassicalIndex> {
           console.error('Cached catalog is unusable, refetching', err)
         }
       }
-      const { works, failed } = await fetchWorks()
-      if (works.length > 0) void saveCachedCatalog({ works, failed })
-      const index = buildIndex(works, failed)
+      const fresh = await fetchWorks()
+      if (catalogShouldReplace(cached, fresh)) void saveCachedCatalog(fresh)
+      // A Retry that comes back with less than we already hold (offline,
+      // archive.org down) shows the stored catalog, still reporting the gaps.
+      if (cached && fresh.works.length === 0) {
+        try {
+          return buildIndex(cached.works, fresh.failed)
+        } catch {
+          // fall through to the (empty) fresh result
+        }
+      }
+      const index = buildIndex(fresh.works, fresh.failed)
       // Every collection failing means we're offline with nothing cached —
       // don't memoise that, so a later visit can retry.
       if (index.works.length === 0) indexPromise = null

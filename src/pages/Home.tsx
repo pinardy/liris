@@ -136,9 +136,11 @@ export default function Home() {
       {index && index.failedCollections.length > 0 && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-900/50 bg-amber-950/30 p-3 text-sm text-amber-200/90">
           <p>
-            {index.failedCollections.length === classicalCollections.length
+            {index.works.length === 0
               ? "Couldn't reach archive.org, so the catalog is empty. Downloads and your imported library still play."
-              : `Couldn't load ${index.failedCollections.join(', ')} — some works are missing.`}
+              : index.failedCollections.length === classicalCollections.length
+                ? "Couldn't reach archive.org — showing the catalog saved on this device."
+                : `Couldn't load ${index.failedCollections.join(', ')} — some works are missing.`}
           </p>
           <Button variant="subtle" size="sm" onClick={retry}>
             Retry

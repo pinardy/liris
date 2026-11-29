@@ -128,9 +128,14 @@ export default defineConfig({
           },
           {
             // Item metadata only — /download/ (audio) must stay unrouted.
+            // NetworkFirst, not StaleWhileRevalidate: the app already decides
+            // when to refetch (at most daily, or on Retry), so a stale copy
+            // here would only make that refresh a day late; offline, the
+            // cached copy is still the fallback.
             urlPattern: /^https:\/\/archive\.org\/metadata\//,
-            handler: 'StaleWhileRevalidate',
+            handler: 'NetworkFirst',
             options: {
+              networkTimeoutSeconds: 10,
               cacheName: 'archive-metadata',
               expiration: { maxEntries: 20, maxAgeSeconds: 7 * 24 * 60 * 60 },
               cacheableResponse: { statuses: [0, 200] },
