@@ -7,7 +7,7 @@ vi.mock('../services/db/db', () => ({ db: {} }))
 vi.mock('./mediaSession', () => ({}))
 vi.mock('./playerStore', () => ({ usePlayerStore: {} }))
 
-import { mergeRestored } from './sessionPersistence'
+import { mergeRestored, newerPosition } from './sessionPersistence'
 
 const t = (id: string): Track => ({
   id,
@@ -44,5 +44,21 @@ describe('mergeRestored', () => {
   it('rejects a corrupt position', () => {
     expect(mergeRestored(session, { trackId: 'b', positionSec: -1 }).positionSec).toBe(12)
     expect(mergeRestored(session, { trackId: 'b', positionSec: NaN }).positionSec).toBe(12)
+  })
+})
+
+describe('newerPosition', () => {
+  const idb = { trackId: 'b', positionSec: 5, savedAt: 1000 }
+  const stash = { trackId: 'b', positionSec: 8, savedAt: 4000 }
+
+  it('prefers the unload stash when it was written later', () => {
+    expect(newerPosition(idb, stash)).toBe(stash)
+    expect(newerPosition(stash, idb)).toBe(stash)
+  })
+
+  it('falls back to whichever exists', () => {
+    expect(newerPosition(undefined, stash)).toBe(stash)
+    expect(newerPosition(idb, undefined)).toBe(idb)
+    expect(newerPosition(undefined, undefined)).toBeUndefined()
   })
 })
