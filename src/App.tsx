@@ -14,6 +14,7 @@ import PlayerBar from './components/player/PlayerBar'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { DelayedSpinner } from './components/common/Status'
 import Home from './pages/Home'
+import LibraryIdsProvider from './components/tracks/LibraryIdsProvider'
 
 // Home ships in the main chunk (it is the first paint); every other page
 // is its own chunk, fetched on first visit and precached by the service
@@ -74,6 +75,7 @@ function App() {
   const mainRef = useRef<HTMLElement>(null)
   const location = useLocation()
   return (
+    <LibraryIdsProvider>
     <div className="flex h-full flex-col">
       {/* Off-screen until focused: lets a keyboard user skip the nav, which is
           otherwise ~10 links to tab through on every page. */}
@@ -137,6 +139,7 @@ function App() {
       <LaunchHandler />
       {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
     </div>
+    </LibraryIdsProvider>
   )
 }
 

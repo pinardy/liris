@@ -308,6 +308,13 @@ for (const c of composers) {
 
 const bySlug = new Map(composers.map((c) => [c.slug, c]))
 
+/** Aliases for the substring fallback, longest first so 'johann strauss ii'
+ *  wins over 'j. strauss'. Built once; it used to be rebuilt and re-sorted on
+ *  every lookup that missed the exact-match map. */
+const fallbackAliases = [...byAlias.entries()]
+  .filter(([alias]) => alias.length > 3)
+  .sort((a, b) => b[0].length - a[0].length)
+
 /**
  * Resolve a raw name from catalog metadata to a known composer. Handles exact
  * names, surnames, accented spellings and names embedded in a longer string
@@ -318,11 +325,7 @@ export function findComposer(raw: string): Composer | undefined {
   if (!key) return undefined
   const direct = byAlias.get(key)
   if (direct) return direct
-  // Longest aliases first so 'johann strauss ii' wins over 'j. strauss'.
-  const candidates = [...byAlias.entries()]
-    .filter(([alias]) => alias.length > 3)
-    .sort((a, b) => b[0].length - a[0].length)
-  for (const [alias, composer] of candidates) {
+  for (const [alias, composer] of fallbackAliases) {
     if (key.includes(alias)) return composer
   }
   return undefined

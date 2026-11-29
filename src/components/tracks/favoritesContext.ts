@@ -1,10 +1,10 @@
 import { createContext } from 'react'
 
 /**
- * Favorite track ids for the surrounding TrackList, loaded with ONE live
- * query and shared with every row — per-row queries would mean N IndexedDB
- * reads + N subscriptions (145 on the larger archive collections).
- * `undefined` = still loading (or no provider).
+ * Favorite track ids, loaded with ONE live query in LibraryIdsProvider (at the
+ * app root) and shared with every list, row and work button — per-row queries
+ * would mean N IndexedDB reads + N subscriptions (145 on the larger archive
+ * collections). `undefined` = still loading (or no provider).
  */
 export const FavoriteIdsContext = createContext<Set<string> | undefined>(undefined)
 

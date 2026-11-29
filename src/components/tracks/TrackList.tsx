@@ -1,10 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { getDownloadedIds } from '../../services/db/downloads'
-import { getFavoriteIds } from '../../services/db/favorites'
 import type { Track } from '../../types/model'
 import { GripIcon } from '../common/icons'
-import { DownloadedIdsContext, FavoriteIdsContext } from './favoritesContext'
 import TrackActions from './TrackActions'
 import TrackRow from './TrackRow'
 
@@ -29,9 +25,6 @@ export default function TrackList({
   onReorder,
   variant,
 }: Props) {
-  const favoriteIds = useLiveQuery(getFavoriteIds, [])
-  const downloadedIds = useLiveQuery(getDownloadedIds, [])
-
   // Same pointer-event drag as the queue panel, so it works on touch.
   const listRef = useRef<HTMLDivElement>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
@@ -63,8 +56,6 @@ export default function TrackList({
   }
 
   return (
-    <FavoriteIdsContext.Provider value={favoriteIds}>
-      <DownloadedIdsContext.Provider value={downloadedIds}>
         <div ref={listRef} className="flex flex-col">
           {tracks.map((track, i) => {
             const row = (
@@ -104,7 +95,5 @@ export default function TrackList({
             )
           })}
         </div>
-      </DownloadedIdsContext.Provider>
-    </FavoriteIdsContext.Provider>
   )
 }

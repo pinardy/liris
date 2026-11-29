@@ -1,4 +1,4 @@
-import { findComposer, type Period } from '../../lib/composers'
+import { composerBySlug, findComposer, type Composer, type Period } from '../../lib/composers'
 import { db } from './db'
 
 export interface ComposerStat {
@@ -51,6 +51,15 @@ export async function getListeningStats(): Promise<ListeningStats> {
   const playsByDay = new Map<string, number>()
   let totalSec = 0
   let firstPlayAt: number | null = null
+  // Home recomputes this live after every play, over up to 20k rows. Rows
+  // written since the composerSlug index carry the slug; older ones fall
+  // back to name matching, memoized because only a few dozen names recur.
+  const byName = new Map<string, Composer | undefined>()
+  const resolve = (slug: string | undefined, name: string): Composer | undefined => {
+    if (slug) return composerBySlug(slug)
+    if (!byName.has(name)) byName.set(name, findComposer(name))
+    return byName.get(name)
+  }
 
   for (const p of plays) {
     totalSec += p.durationSec
@@ -58,7 +67,7 @@ export async function getListeningStats(): Promise<ListeningStats> {
     playsByDay.set(day, (playsByDay.get(day) ?? 0) + 1)
     if (firstPlayAt === null || p.playedAt < firstPlayAt) firstPlayAt = p.playedAt
 
-    const composer = findComposer(p.composer)
+    const composer = resolve(p.composerSlug, p.composer)
     const composerName = composer?.name ?? p.composer
     const c = byComposer.get(composerName) ?? {
       name: composerName,
@@ -108,20 +117,8 @@ export async function getListeningStats(): Promise<ListeningStats> {
   }
 }
 
-/** How many movements by this (curated) composer the user has played. */
-export async function getComposerPlayCount(slug: string): Promise<number> {
-  const plays = await db.plays.toArray()
-  // Memoize name→match per distinct string: findComposer's fallback scan is
-  // too slow to run once per row.
-  const matches = new Map<string, boolean>()
-  let count = 0
-  for (const p of plays) {
-    let hit = matches.get(p.composer)
-    if (hit === undefined) {
-      hit = findComposer(p.composer)?.slug === slug
-      matches.set(p.composer, hit)
-    }
-    if (hit) count++
-  }
-  return count
+/** How many movements by this (curated) composer the user has played: an
+ *  index count, never a scan of the play log. */
+export function getComposerPlayCount(slug: string): Promise<number> {
+  return db.plays.where('composerSlug').equals(slug).count()
 }

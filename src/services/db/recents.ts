@@ -1,6 +1,7 @@
 import type { Track } from '../../types/model'
 import { db, type PlayRecord } from './db'
 import { ensureTrackSnapshot, getTracksByIds } from './snapshot'
+import { findComposer } from '../../lib/composers'
 
 /** Years of listening at heavy use; a full-table scan of this stays instant. */
 const MAX_PLAYS = 20_000
@@ -21,6 +22,7 @@ export async function recordPlay(track: Track): Promise<void> {
   await db.plays.add({
     trackId: track.id,
     composer: track.artist,
+    composerSlug: findComposer(track.artist)?.slug,
     work: track.album ?? track.title,
     durationSec: track.durationSec,
     playedAt: Date.now(),

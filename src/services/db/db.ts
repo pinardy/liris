@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { findComposer } from '../../lib/composers'
 import type { Playlist, SmartPlaylist, Track } from '../../types/model'
 
 export interface FileRecord {
@@ -25,6 +26,10 @@ export interface PlayRecord {
   id?: number
   trackId: string
   composer: string
+  /** Curated composer slug, resolved at write time and indexed, so per-
+   *  composer counts are an index range rather than a scan of every play.
+   *  Absent when the name matches no curated composer. */
+  composerSlug?: string
   work: string
   durationSec: number
   playedAt: number
@@ -102,3 +107,21 @@ db.version(5).stores({
 db.version(6).stores({
   recentlyPlayed: null,
 })
+
+// Index plays by composer slug, backfilling existing rows. Memoized per
+// distinct name: the log can hold 20k rows but only a few dozen composers.
+db.version(7)
+  .stores({
+    plays: '++id, playedAt, composerSlug',
+  })
+  .upgrade(async (tx) => {
+    const memo = new Map<string, string | undefined>()
+    await tx
+      .table<PlayRecord>('plays')
+      .toCollection()
+      .modify((play) => {
+        if (!memo.has(play.composer)) memo.set(play.composer, findComposer(play.composer)?.slug)
+        const slug = memo.get(play.composer)
+        if (slug) play.composerSlug = slug
+      })
+  })

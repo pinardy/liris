@@ -1,7 +1,8 @@
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useContext } from 'react'
 import type { Track } from '../../types/model'
 import { toast } from '../../lib/toast'
-import { getFavoriteIds, setFavorites } from '../../services/db/favorites'
+import { setFavorites } from '../../services/db/favorites'
+import { FavoriteIdsContext } from '../tracks/favoritesContext'
 import { HeartIcon } from '../common/icons'
 
 /**
@@ -9,7 +10,7 @@ import { HeartIcon } from '../common/icons'
  * is a favorite; toggling favorites/unfavorites all of them together.
  */
 export default function FavoriteWorkButton({ tracks }: { tracks: Track[] }) {
-  const favoriteIds = useLiveQuery(getFavoriteIds, [])
+  const favoriteIds = useContext(FavoriteIdsContext)
   if (tracks.length === 0) return null
 
   const allFavorite =

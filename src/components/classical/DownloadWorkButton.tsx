@@ -1,15 +1,14 @@
-import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useContext, useState } from 'react'
 import type { Track } from '../../types/model'
 import {
   downloadTrack,
-  getDownloadedIds,
   isDownloadable,
   isQuotaError,
   removeDownload,
 } from '../../services/db/downloads'
 import { toast } from '../../lib/toast'
 import { buttonClass } from '../common/buttonStyles'
+import { DownloadedIdsContext } from '../tracks/favoritesContext'
 
 /**
  * Downloads every movement of a recording for offline listening, with
@@ -17,7 +16,7 @@ import { buttonClass } from '../common/buttonStyles'
  * failures don't abort the rest.
  */
 export default function DownloadWorkButton({ tracks }: { tracks: Track[] }) {
-  const downloadedIds = useLiveQuery(getDownloadedIds, [])
+  const downloadedIds = useContext(DownloadedIdsContext)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [failures, setFailures] = useState(0)
 
