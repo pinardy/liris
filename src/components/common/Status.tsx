@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { buttonClass } from './buttonStyles'
 
@@ -8,6 +8,20 @@ export function Spinner() {
       <div className="size-8 animate-spin rounded-full border-2 border-zinc-700 border-t-accent" />
     </div>
   )
+}
+
+/**
+ * A spinner that appears only if loading takes noticeably long. Route chunks
+ * usually arrive from the service-worker cache in a few milliseconds, and a
+ * spinner flashing for one frame on every navigation reads as jank.
+ */
+export function DelayedSpinner({ delayMs = 250 }: { delayMs?: number }) {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setShow(true), delayMs)
+    return () => clearTimeout(t)
+  }, [delayMs])
+  return show ? <Spinner /> : null
 }
 
 /** A way out of a dead end: either a route or a handler, never both. */

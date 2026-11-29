@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { Link, Routes, Route, useLocation } from 'react-router'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import { useUiStore } from './lib/uiStore'
@@ -12,27 +12,32 @@ import ScrollMemory from './components/layout/ScrollMemory'
 import LaunchHandler from './components/layout/LaunchHandler'
 import PlayerBar from './components/player/PlayerBar'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { DelayedSpinner } from './components/common/Status'
 import Home from './pages/Home'
-import Search from './pages/Search'
-import Library from './pages/Library'
-import Playlists from './pages/Playlists'
-import PlaylistPage from './pages/PlaylistPage'
-import SmartPlaylistPage from './pages/SmartPlaylistPage'
-import Downloads from './pages/Downloads'
-import History from './pages/History'
-import Bookmarks from './pages/Bookmarks'
-import Favorites from './pages/Favorites'
-import Composers from './pages/Composers'
-import ComposerPage from './pages/ComposerPage'
-import Timeline from './pages/Timeline'
-import QuizPage from './pages/QuizPage'
-import Stats from './pages/Stats'
-import WorkPage from './pages/WorkPage'
-import BrowsePage from './pages/BrowsePage'
-import CollectionPage from './pages/CollectionPage'
-import Contemporary from './pages/Contemporary'
-import NotFound from './pages/NotFound'
-import Settings from './pages/Settings'
+
+// Home ships in the main chunk (it is the first paint); every other page
+// is its own chunk, fetched on first visit and precached by the service
+// worker, so offline navigation is unaffected.
+const Search = lazy(() => import('./pages/Search'))
+const Library = lazy(() => import('./pages/Library'))
+const Playlists = lazy(() => import('./pages/Playlists'))
+const PlaylistPage = lazy(() => import('./pages/PlaylistPage'))
+const SmartPlaylistPage = lazy(() => import('./pages/SmartPlaylistPage'))
+const Downloads = lazy(() => import('./pages/Downloads'))
+const History = lazy(() => import('./pages/History'))
+const Bookmarks = lazy(() => import('./pages/Bookmarks'))
+const Favorites = lazy(() => import('./pages/Favorites'))
+const Composers = lazy(() => import('./pages/Composers'))
+const ComposerPage = lazy(() => import('./pages/ComposerPage'))
+const Timeline = lazy(() => import('./pages/Timeline'))
+const QuizPage = lazy(() => import('./pages/QuizPage'))
+const Stats = lazy(() => import('./pages/Stats'))
+const WorkPage = lazy(() => import('./pages/WorkPage'))
+const BrowsePage = lazy(() => import('./pages/BrowsePage'))
+const CollectionPage = lazy(() => import('./pages/CollectionPage'))
+const Contemporary = lazy(() => import('./pages/Contemporary'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+const Settings = lazy(() => import('./pages/Settings'))
 
 /** Shown in place of a page that threw; playback keeps running underneath. */
 function PageErrorFallback(reset: () => void) {
@@ -91,6 +96,9 @@ function App() {
           {/* Keyed by location so navigating away from a crashed page always
               gets a fresh boundary — the Go Home link works with no reset. */}
           <ErrorBoundary key={location.key} fallback={PageErrorFallback}>
+          {/* Inside the boundary: a chunk that fails to load is a page error
+              with Retry, not a blank app. */}
+          <Suspense fallback={<DelayedSpinner />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/search" element={<Search />} />
@@ -117,6 +125,7 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
           </ErrorBoundary>
         </main>
       </div>
