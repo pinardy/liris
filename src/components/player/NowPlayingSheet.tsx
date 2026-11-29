@@ -45,7 +45,7 @@ export default function NowPlayingSheet({ onClose }: { onClose: () => void }) {
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat)
   const playFromQueue = usePlayerStore((s) => s.playFromQueue)
   const [showNotes, setShowNotes] = useState(false)
-  const artworkUrl = useTrackArtwork(track)
+  const artworkUrl = useTrackArtwork(track, 'large')
   const workId = track ? workIdForTrack(track) : undefined
 
   const sheetRef = useRef<HTMLDivElement>(null)

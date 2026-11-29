@@ -118,7 +118,6 @@ export default function QuizRound({
                   slug={c.avatarSlug}
                   name={c.label}
                   className="size-10"
-                  width={80}
                 />
               ) : (
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-xs font-bold text-zinc-400">

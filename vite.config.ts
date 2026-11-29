@@ -163,7 +163,10 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'composer-portraits',
-              expiration: { maxEntries: 80, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              // 56 curated portraits at two widths, plus Wikipedia lead
+              // images for the rest. Too low a cap evicted faces between
+              // visits and refetched them.
+              expiration: { maxEntries: 160, maxAgeSeconds: 90 * 24 * 60 * 60 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

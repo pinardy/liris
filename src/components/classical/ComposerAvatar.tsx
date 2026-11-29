@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAsync } from '../../hooks/useAsync'
-import { composerBySlug, composerImageUrl } from '../../lib/composers'
+import { composerBySlug, composerImageUrl, type PortraitSize } from '../../lib/composers'
 import { fetchSummary } from '../../services/wikipedia'
 
 interface Props {
@@ -9,8 +9,8 @@ interface Props {
   name: string
   /** Sizing classes for the circle, e.g. 'size-11' or 'size-40 sm:size-48'. */
   className?: string
-  /** Requested image width in px; pick roughly 2× the rendered size. */
-  width?: number
+  /** 'large' only for hero-sized circles; everything else shares 'small'. */
+  size?: PortraitSize
 }
 
 /**
@@ -24,9 +24,9 @@ export default function ComposerAvatar({
   slug,
   name,
   className = 'size-11',
-  width = 200,
+  size = 'small',
 }: Props) {
-  const curated = composerImageUrl(slug, width)
+  const curated = composerImageUrl(slug, size)
   const composer = curated ? undefined : composerBySlug(slug)
   const wiki = useAsync(
     () => (composer ? fetchSummary(composer.name) : Promise.resolve(null)),

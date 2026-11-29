@@ -92,7 +92,6 @@ export default function Composers() {
               slug={entry.slug}
               name={entry.composer?.surname ?? entry.name}
               className="size-12"
-              width={120}
             />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">

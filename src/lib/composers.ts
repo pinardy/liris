@@ -224,14 +224,28 @@ const COMPOSER_IMAGES: Record<string, string> = {
 }
 
 /**
+ * Every portrait is requested at one of exactly two widths. Each distinct
+ * width is a separate download and a separate service-worker cache entry,
+ * so nine ad-hoc widths meant up to nine copies of each face competing for
+ * the cache. small covers every card and row (the largest, the 112px home
+ * rail, at 2x); large covers heroes, the now-playing sheet and the lock
+ * screen.
+ */
+export type PortraitSize = 'small' | 'large'
+const PORTRAIT_WIDTH: Record<PortraitSize, number> = { small: 256, large: 512 }
+
+/**
  * Portrait URL for a composer, or undefined when we have no image. Commons'
  * Special:FilePath redirects to the file and resizes server-side, so no API
  * call or hashed URL is needed.
  */
-export function composerImageUrl(slug: string, width = 400): string | undefined {
+export function composerImageUrl(
+  slug: string,
+  size: PortraitSize = 'large',
+): string | undefined {
   const file = COMPOSER_IMAGES[slug]
   return file
-    ? `https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=${width}`
+    ? `https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=${PORTRAIT_WIDTH[size]}`
     : undefined
 }
 

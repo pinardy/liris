@@ -61,7 +61,7 @@ export default function ComposerPage() {
             slug={entry.slug}
             name={entry.composer?.surname ?? entry.name}
             className="size-40 sm:size-48"
-            width={500}
+            size="large"
           />
         }
         eyebrow={

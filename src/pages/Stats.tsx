@@ -206,7 +206,6 @@ export default function Stats() {
                   slug={c.slug ?? ''}
                   name={c.name}
                   className="size-9"
-                  width={72}
                 />
                 <span className="w-36 truncate text-sm font-medium sm:w-44">{c.name}</span>
                 <span className="h-2 min-w-0 flex-1 rounded-full bg-zinc-800">

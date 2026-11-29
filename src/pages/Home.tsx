@@ -222,7 +222,6 @@ export default function Home() {
                     slug={entry.slug}
                     name={entry.composer?.surname ?? entry.name}
                     className="aspect-square w-full transition-transform group-hover:scale-105"
-                    width={240}
                   />
                   <span className="mt-2 block truncate text-sm font-semibold">
                     {entry.composer?.surname ?? entry.name}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findComposer, fold, repairMojibake } from './composers'
+import { composerImageUrl, findComposer, fold, repairMojibake } from './composers'
 
 describe('fold', () => {
   it('strips diacritics and case', () => {
@@ -51,5 +51,17 @@ describe('findComposer', () => {
 
   it('returns undefined for unknown names', () => {
     expect(findComposer('John Williams')).toBeUndefined()
+  })
+})
+
+describe('composerImageUrl', () => {
+  it('requests only the two cache-friendly widths', () => {
+    expect(composerImageUrl('bach', 'small')).toMatch(/\?width=256$/)
+    expect(composerImageUrl('bach', 'large')).toMatch(/\?width=512$/)
+    expect(composerImageUrl('bach')).toBe(composerImageUrl('bach', 'large'))
+  })
+
+  it('has no URL for composers without a curated portrait', () => {
+    expect(composerImageUrl('no-such-composer', 'small')).toBeUndefined()
   })
 })

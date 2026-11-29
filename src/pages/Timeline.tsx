@@ -142,7 +142,6 @@ export default function Timeline() {
                   slug={entry.slug}
                   name={composer.surname}
                   className="size-6"
-                  width={48}
                 />
                 <span className="whitespace-nowrap text-xs font-semibold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]">
                   {composer.surname}
