@@ -12,7 +12,8 @@ import { useAsync } from '../hooks/useAsync'
 import { useClassicalIndex } from '../hooks/useClassicalIndex'
 import { forms, workIdForTrack, workTracks } from '../lib/classical'
 import { composerLifespan, periods } from '../lib/composers'
-import { dailyMixWorks } from '../lib/dailyMix'
+import { dailyMixWorks, daySeed } from '../lib/dailyMix'
+import { essentialWorks, essentialsShelf } from '../lib/essentials'
 import { instruments, roleLabels } from '../lib/performers'
 import { usePlayerStore } from '../player/playerStore'
 import { getRecentTracks } from '../services/db/recents'
@@ -68,6 +69,10 @@ export default function Home() {
   const availableInstruments = index
     ? instruments.filter((i) => (index.byInstrument.get(i.slug)?.length ?? 0) > 0)
     : []
+
+  // The famous works, a different dozen each day.
+  const essentials = index ? essentialsShelf(index.works, 12, daySeed(new Date())) : []
+  const essentialCount = index ? essentialWorks(index.works).length : 0
 
   // One tap into something you didn't choose: the cheapest kind of discovery.
   function surprise() {
@@ -305,14 +310,21 @@ export default function Home() {
             </Link>
           </section>
 
-          <section className="mb-10">
-            <h2 className="mb-3 text-lg font-bold">Essential works</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-              {index.works.slice(0, 12).map((work) => (
-                <WorkCard key={work.id} work={work} />
-              ))}
-            </div>
-          </section>
+          {essentials.length > 0 && (
+            <section className="mb-10">
+              <div className="mb-3 flex items-baseline justify-between">
+                <h2 className="text-lg font-bold">Essentials</h2>
+                <Link to="/essentials" className="text-xs text-zinc-400 hover:text-white">
+                  See all {essentialCount} →
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+                {essentials.map((work) => (
+                  <WorkCard key={work.id} work={work} />
+                ))}
+              </div>
+            </section>
+          )}
 
           <ChipSection
             title="Performers"

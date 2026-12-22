@@ -9,17 +9,19 @@ import WorkRow from '../components/classical/WorkRow'
 import { useClassicalIndex } from '../hooks/useClassicalIndex'
 import { formBySlug, workTracks, type Work } from '../lib/classical'
 import { periods } from '../lib/composers'
+import { essentialWorks } from '../lib/essentials'
 import { instrumentBySlug, roleLabels } from '../lib/performers'
 import { usePlayerStore } from '../player/playerStore'
 import { searchSummary } from '../services/wikipedia'
 
-type Mode = 'period' | 'form' | 'performer' | 'instrument'
+type Mode = 'period' | 'form' | 'performer' | 'instrument' | 'essentials'
 
 const MODE_LABELS: Record<Mode, string> = {
   period: 'Period',
   form: 'Form',
   performer: 'Performer',
   instrument: 'Instrument',
+  essentials: 'Start here',
 }
 
 /** Where each browse dimension came from, for back and not-found recovery.
@@ -29,6 +31,7 @@ const PARENT: Record<Mode, { to: string; label: string }> = {
   form: { to: '/', label: 'Home' },
   performer: { to: '/', label: 'Home' },
   instrument: { to: '/', label: 'Home' },
+  essentials: { to: '/', label: 'Home' },
 }
 
 /** Shared list page for the secondary browse dimensions. */
@@ -38,7 +41,7 @@ export default function BrowsePage({ mode }: { mode: Mode }) {
   const playQueue = usePlayerStore((s) => s.playQueue)
 
   if (loading || error) return <AsyncGate loading={loading} error={error} />
-  if (!index || !slug) {
+  if (!index || (!slug && mode !== 'essentials')) {
     return (
       <EmptyState
         title="Catalog unavailable"
@@ -67,20 +70,25 @@ export default function BrowsePage({ mode }: { mode: Mode }) {
   /** Set for performers only: their name, to look up a Wikipedia intro. */
   let blurbQuery: string | undefined
 
-  if (mode === 'period') {
+  if (mode === 'essentials') {
+    title = 'Essentials'
+    subtitle =
+      'The famous ones: every work in this catalog that Open Opus, the open classical database, lists as popular.'
+    works = essentialWorks(index.works)
+  } else if (mode === 'period') {
     const period = periods.find((p) => p.slug === slug)
     if (!period) return notFound('Period not found')
     title = period.name
     subtitle = `${period.range} — ${period.blurb}`
     works = index.byPeriod.get(period.name) ?? []
   } else if (mode === 'form') {
-    const form = formBySlug(slug)
+    const form = formBySlug(slug!)
     if (!form) return notFound('Form not found')
     title = form.label
     subtitle = form.blurb
     works = index.byForm.get(form.slug) ?? []
   } else if (mode === 'instrument') {
-    const instrument = instrumentBySlug(slug)
+    const instrument = instrumentBySlug(slug!)
     if (!instrument) return notFound('Instrument not found')
     title = instrument.label
     subtitle = instrument.blurb
