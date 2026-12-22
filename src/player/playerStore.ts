@@ -54,6 +54,8 @@ export interface PlayerState {
   durationSec: number
   /** End (in seconds) of the buffered range around the playhead. */
   bufferedSec: number
+  /** 'FLAC' / '24-bit FLAC' while the loaded source is lossless, else null. */
+  audioQuality: string | null
   volume: number
   muted: boolean
   shuffle: boolean
@@ -178,6 +180,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     positionSec: 0,
     durationSec: 0,
     bufferedSec: 0,
+    audioQuality: null,
     volume: initialVolume(),
     muted: false,
     shuffle: false,

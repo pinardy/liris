@@ -1,4 +1,5 @@
-import { mediaTitle } from '../lib/classical'
+import { mediaTitle, trackArtworkUrl } from '../lib/classical'
+import { isIOS } from '../lib/platform'
 import type { Track } from '../types/model'
 import { usePlayerStore } from './playerStore'
 import { resolveArtworkUrl } from './resolveSource'
@@ -40,18 +41,10 @@ export function clearMediaSession(): void {
   }
 }
 
-export async function updateMediaSession(track: Track): Promise<void> {
-  if (!('mediaSession' in navigator)) return
-  registerHandlers()
+/** Bumped per update, so a slow artwork read can't overwrite a newer track. */
+let metadataToken = 0
 
-  const artworkUrl = await resolveArtworkUrl(track)
-  // Revoke the previous local artwork object URL, if any.
-  if (lastArtworkObjectUrl) {
-    URL.revokeObjectURL(lastArtworkObjectUrl)
-    lastArtworkObjectUrl = null
-  }
-  if (artworkUrl?.startsWith('blob:')) lastArtworkObjectUrl = artworkUrl
-
+function setMetadata(track: Track, artworkUrl?: string): void {
   navigator.mediaSession.metadata = new MediaMetadata({
     title: mediaTitle(track),
     artist: track.artist,
@@ -60,6 +53,43 @@ export async function updateMediaSession(track: Track): Promise<void> {
     // for a smaller image makes platforms upscale it badly.
     artwork: artworkUrl ? [{ src: artworkUrl }] : [],
   })
+}
+
+/**
+ * Tell the OS what is playing. Synchronous for everything except an imported
+ * file's embedded artwork, which has to be read from storage: the text goes up
+ * at once and the picture follows. Nothing here may throw or wait — it runs
+ * on the way to play(), sometimes behind a lock screen.
+ */
+export function updateMediaSession(track: Track): void {
+  if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return
+  registerHandlers()
+  const token = ++metadataToken
+  if (lastArtworkObjectUrl) {
+    URL.revokeObjectURL(lastArtworkObjectUrl)
+    lastArtworkObjectUrl = null
+  }
+  try {
+    const remote = trackArtworkUrl(track)
+    setMetadata(track, remote)
+    if (remote) return
+  } catch (err) {
+    console.error('Could not set media metadata', err)
+    return
+  }
+  resolveArtworkUrl(track)
+    .then((artworkUrl) => {
+      if (!artworkUrl) return
+      if (token !== metadataToken) {
+        if (artworkUrl.startsWith('blob:')) URL.revokeObjectURL(artworkUrl)
+        return
+      }
+      if (artworkUrl.startsWith('blob:')) lastArtworkObjectUrl = artworkUrl
+      setMetadata(track, artworkUrl)
+    })
+    .catch(() => {
+      // Artwork is decoration; the text metadata is already up.
+    })
 }
 
 export function updatePositionState(audio: HTMLAudioElement): void {
@@ -97,6 +127,10 @@ function registerHandlers(): void {
   ms.setActionHandler('seekto', (e) => {
     if (typeof e.seekTime === 'number') actions().seek(e.seekTime)
   })
+  // iOS has room for one pair of buttons and gives it to seek whenever seek
+  // handlers exist — leaving a locked phone with no way to change track. The
+  // lock-screen scrubber ('seekto') still covers moving within one.
+  if (isIOS) return
   ms.setActionHandler('seekbackward', (e) => {
     actions().seek(Math.max(0, actions().positionSec - (e.seekOffset ?? 10)))
   })

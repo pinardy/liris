@@ -7,14 +7,15 @@ import {
   type Work,
 } from '../../lib/classical'
 import { findComposer, type Composer, type Period } from '../../lib/composers'
+import { registerLossless } from '../../lib/quality'
 import { classifyPerformer, detectInstruments, type PerformerRole } from '../../lib/performers'
 import type { Track } from '../../types/model'
 import { db } from '../db/db'
 import {
   archiveThumbnail,
+  archiveTrackInfo,
   classicalCollections,
   fetchArchiveFiles,
-  streamUrl,
   type ArchiveCollection,
 } from './api'
 import { parseFile } from './parse'
@@ -100,11 +101,7 @@ async function readCollection(collection: ArchiveCollection): Promise<ParsedRow[
         album: workTitle,
         durationSec: file.durationSec,
         artworkUrl,
-        archive: {
-          itemId: collection.itemId,
-          fileName: file.name,
-          audioUrl: streamUrl(collection.itemId, file.name),
-        },
+        archive: archiveTrackInfo(collection.itemId, file),
         addedAt: 0,
       },
     })
@@ -197,6 +194,7 @@ function buildIndex(works: Work[], failed: string[]): ClassicalIndex {
 
   for (const work of sorted) {
     workById.set(work.id, work)
+    for (const recording of work.recordings) registerLossless(recording.tracks)
     trackCount += work.recordings.reduce((n, r) => n + r.tracks.length, 0)
 
     const slug = work.composerSlug ?? slugify(work.composerName)
@@ -271,7 +269,7 @@ export function resetClassicalIndex(): void {
 }
 
 /** Bump when parsing/normalisation or the cached shape changes. */
-const WORKS_CACHE_KEY = 'classical-works-v2'
+const WORKS_CACHE_KEY = 'classical-works-v3'
 
 /** Failures are cached WITH the works so a warm boot can still report the
  *  gaps the last fetch hit — otherwise failedCollections is always empty

@@ -1,4 +1,5 @@
 import { isSameWork } from '../lib/classical'
+import { isIOS } from '../lib/platform'
 import { toast } from '../lib/toast'
 import type { Track } from '../types/model'
 import * as fx from './audioFx'
@@ -11,7 +12,7 @@ import {
 } from './mediaSession'
 import { usePlayerStore } from './playerStore'
 import { nextIndex } from './queue'
-import { resolvePlayableUrl } from './resolveSource'
+import { resolvePlayableUrl, type PlayableSource } from './resolveSource'
 
 /**
  * Singleton playback engine, living outside React. Commands come in from
@@ -26,6 +27,13 @@ import { resolvePlayableUrl } from './resolveSource'
  * - `radioAudio` plays live radio streams. Radio redirects through hops
  *   without CORS headers, so it must stay OUT of the graph and load without
  *   crossOrigin — hence its own element. Radio therefore bypasses the EQ.
+ *
+ * Locked-phone playback is the constraint behind several choices here. A
+ * backgrounded page gets no user gestures and may be suspended the moment it
+ * falls silent, so the next track has to start synchronously from the 'ended'
+ * event, on an element the browser already trusts:
+ * - every element is "unlocked" on the first gesture (see unlockElements);
+ * - on iOS the two-element swap is not used at all (see STANDBY_BUFFERS).
  */
 
 const CROSSFADE_KEY = 'player-crossfade'
@@ -82,6 +90,39 @@ export function getMainElements(): HTMLAudioElement[] {
   return [audio, audioAlt]
 }
 
+/**
+ * Whether the upcoming track is buffered into the second element. Not on iOS:
+ * it ignores preloading (so the swap buys no gap there), and handing playback
+ * to a different element while the phone is locked is exactly where it stops
+ * the music. There the next track's URL is still resolved ahead of time, so
+ * the advance stays synchronous — it just loads into the element that is
+ * already playing, which also keeps one lock-screen session throughout.
+ */
+const STANDBY_BUFFERS = !isIOS
+
+/**
+ * Safari only lets an element start playing without a user gesture once that
+ * same element has been touched inside one. The second gapless element first
+ * plays on an auto-advance — no gesture, possibly behind a lock screen — so
+ * both are primed (an empty load() is enough) on the first tap or key press.
+ */
+function unlockElements() {
+  for (const el of [audio, audioAlt]) {
+    if (!el.getAttribute('src')) el.load()
+  }
+}
+
+const UNLOCK_EVENTS = ['touchend', 'click', 'keydown'] as const
+
+function unlockOnce() {
+  for (const type of UNLOCK_EVENTS) document.removeEventListener(type, unlockOnce, true)
+  unlockElements()
+}
+
+if (typeof document !== 'undefined') {
+  for (const type of UNLOCK_EVENTS) document.addEventListener(type, unlockOnce, true)
+}
+
 const RETRY_DELAY_MS = 1000
 const PREFETCH_THRESHOLD_SEC = 20
 
@@ -99,6 +140,9 @@ let currentLoad: {
   token: number
   track: Track
   url: string
+  /** Lossless label of `url`, and the MP3 to retry with if it fails. */
+  quality?: string
+  fallbackUrl?: string
   retried: boolean
   /** A failure for this load was already processed (dedupes the element
    *  'error' event firing alongside a play() promise rejection). */
@@ -154,6 +198,13 @@ function handleFailure(token: number) {
   // it just delays the real message by a second.
   if (!load.retried && !isOffline()) {
     load.retried = true
+    // A lossless stream that won't load (or decode) gets its second try as
+    // the ordinary MP3 — better that than skipping the track.
+    if (load.fallbackUrl) {
+      load.url = load.fallbackUrl
+      load.quality = undefined
+      load.fallbackUrl = undefined
+    }
     setTimeout(() => {
       if (load.token !== loadToken) return
       load.handled = false
@@ -184,11 +235,15 @@ async function attemptPlay(load: NonNullable<typeof currentLoad>) {
   // throw that buffer away. Retries reload deliberately.
   if (!load.preloadedEl || load.retried) el.src = load.url
   applyVolume()
+  usePlayerStore.setState({ audioQuality: load.quality ?? null })
+  // Before play(), not after it resolves: an advance behind a lock screen
+  // should show the new track while it buffers, and still name the right
+  // one if it then fails.
+  updateMediaSession(load.track)
   try {
     await el.play()
     if (load.token !== loadToken) return
     consecutiveErrors = 0
-    void updateMediaSession(load.track)
   } catch (err) {
     if (load.token !== loadToken) return
     if (!(err instanceof Error)) return handleFailure(load.token)
@@ -223,16 +278,18 @@ export async function loadAndPlay(track: Track): Promise<void> {
   // is rolling.
   ensureMediaHandlers()
 
-  // Gapless path: the standby element already buffered this exact track, so
-  // we skip resolution and start it directly with whatever it has buffered.
+  // Gapless path: the upcoming track was resolved ahead of time, so nothing
+  // here awaits — play() is reached in the same task as the 'ended' event.
+  // Where it was also buffered into the standby element, that element takes
+  // over; otherwise (iOS) the URL goes straight into the current one.
   if (standby && standby.track.id === track.id && !isRadioTrack(track)) {
-    const { url, isObjectUrl } = standby
-    const el = standbyElement()
+    const { url, isObjectUrl, buffered, quality, fallbackUrl } = standby
+    const el = buffered ? standbyElement() : undefined
     standby = null
     preloadToken++
     releaseObjectUrl()
     if (isObjectUrl) currentObjectUrl = url
-    currentLoad = { token, track, url, retried: false, handled: false, preloadedEl: el }
+    currentLoad = { token, track, url, quality, fallbackUrl, retried: false, handled: false, preloadedEl: el }
     await attemptPlay(currentLoad)
     return
   }
@@ -240,12 +297,9 @@ export async function loadAndPlay(track: Track): Promise<void> {
   // Any other load makes the standby's content unpredictable — drop it.
   invalidateStandby()
 
-  let url: string
-  let isObjectUrl = false
+  let resolved: PlayableSource
   try {
-    const resolved = await resolvePlayableUrl(track)
-    url = resolved.url
-    isObjectUrl = resolved.isObjectUrl
+    resolved = await resolvePlayableUrl(track)
   } catch (err) {
     // Unresolvable source (e.g. local file blob missing from IndexedDB) —
     // retrying can't help, skip directly.
@@ -255,6 +309,7 @@ export async function loadAndPlay(track: Track): Promise<void> {
     skipAfterError(track)
     return
   }
+  const { url, isObjectUrl, quality, fallbackUrl } = resolved
   if (token !== loadToken) {
     // A newer track was requested while we were resolving; discard.
     if (isObjectUrl) URL.revokeObjectURL(url)
@@ -262,7 +317,7 @@ export async function loadAndPlay(track: Track): Promise<void> {
   }
   releaseObjectUrl()
   if (isObjectUrl) currentObjectUrl = url
-  currentLoad = { token, track, url, retried: false, handled: false }
+  currentLoad = { token, track, url, quality, fallbackUrl, retried: false, handled: false }
   await attemptPlay(currentLoad)
 }
 
@@ -319,7 +374,7 @@ export function stop(): void {
   active.load()
   releaseObjectUrl()
   currentLoad = null
-  usePlayerStore.setState({ isLoading: false, bufferedSec: 0 })
+  usePlayerStore.setState({ isLoading: false, bufferedSec: 0, audioQuality: null })
   clearMediaSession()
 }
 
@@ -399,7 +454,7 @@ function standbyElement(): HTMLAudioElement {
   return mainActive === audio ? audioAlt : audio
 }
 
-let standby: { track: Track; url: string; isObjectUrl: boolean } | null = null
+let standby: (PlayableSource & { track: Track; buffered: boolean }) | null = null
 let preloadToken = 0
 
 function invalidateStandby() {
@@ -436,7 +491,8 @@ async function preloadNext() {
       return
     }
     if (standby?.isObjectUrl) URL.revokeObjectURL(standby.url)
-    standby = { track: next, ...resolved }
+    standby = { track: next, ...resolved, buffered: STANDBY_BUFFERS }
+    if (!STANDBY_BUFFERS) return
     const el = standbyElement()
     el.preload = 'auto'
     el.src = resolved.url
@@ -471,7 +527,7 @@ function maybeCrossfade() {
   if (isSameWork(current, next)) return
   // Only when the next track is already buffered on the standby element;
   // otherwise let the ordinary advance resolve and load it.
-  if (!standby || standby.track.id !== next.id) return
+  if (!standby || standby.track.id !== next.id || !standby.buffered) return
   startCrossfade(secs, idx)
 }
 
@@ -496,6 +552,7 @@ function startCrossfade(secs: number, nextIdx: number) {
     token,
     track: buffered.track,
     url: buffered.url,
+    quality: buffered.quality,
     retried: false,
     handled: false,
     preloadedEl: el,
@@ -511,10 +568,9 @@ function startCrossfade(secs: number, nextIdx: number) {
   el.currentTime = 0
   el.muted = false
   el.volume = 0
-  void el
-    .play()
-    .then(() => void updateMediaSession(buffered.track))
-    .catch(() => {})
+  usePlayerStore.setState({ audioQuality: buffered.quality ?? null })
+  updateMediaSession(buffered.track)
+  void el.play().catch(() => {})
 
   // Show the new track immediately, without re-loading it in the engine.
   usePlayerStore.getState().crossfadeAdvance(nextIdx)

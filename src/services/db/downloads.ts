@@ -1,3 +1,4 @@
+import { downloadLossless, losslessSource } from '../../lib/quality'
 import type { Track } from '../../types/model'
 import { db } from './db'
 import { ensureTrackSnapshot } from './snapshot'
@@ -25,9 +26,13 @@ export function isDownloadable(track: Track): boolean {
 export async function downloadTrack(track: Track): Promise<void> {
   const url = track.jamendo?.audioUrl ?? track.archive?.audioUrl
   if (!url) throw new Error('Track has no downloadable stream')
-  const res = await fetch(url)
+  const lossless = downloadLossless() ? losslessSource(track) : undefined
+  const res = await fetch(lossless?.url ?? url)
   if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`)
-  const blob = await res.blob()
+  let blob = await res.blob()
+  // Playback reads the saved blob's type to tell what it holds; don't depend
+  // on the server labelling FLAC consistently.
+  if (lossless && !/flac/i.test(blob.type)) blob = new Blob([blob], { type: 'audio/flac' })
   if (navigator.storage?.persist) void navigator.storage.persist()
   await ensureTrackSnapshot(track)
   await db.files.put({ key: downloadKey(track.id), blob })

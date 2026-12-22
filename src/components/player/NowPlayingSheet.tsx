@@ -49,6 +49,7 @@ export default function NowPlayingSheet({ onClose }: { onClose: () => void }) {
   const currentIndex = usePlayerStore((s) => s.currentIndex)
   const isPlaying = usePlayerStore((s) => s.isPlaying)
   const isLoading = usePlayerStore((s) => s.isLoading)
+  const audioQuality = usePlayerStore((s) => s.audioQuality)
   const resumeAt = usePlayerStore((s) =>
     s.restoredFromSession && s.positionSec > 1 ? s.positionSec : null,
   )
@@ -228,6 +229,16 @@ export default function NowPlayingSheet({ onClose }: { onClose: () => void }) {
                   </>
                 )}
               </p>
+              {audioQuality && (
+                <p className="mt-2">
+                  <span
+                    className="rounded border border-accent/50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-accent"
+                    title="Playing the lossless master"
+                  >
+                    {audioQuality}
+                  </span>
+                </p>
+              )}
               {/* The queue came back from the last session; say so, otherwise a
                   pre-filled position looks like a bug rather than a resume. */}
               {resumeAt !== null && (
