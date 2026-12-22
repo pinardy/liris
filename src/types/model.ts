@@ -14,11 +14,20 @@ export interface LocalTrackInfo {
   fileName: string
 }
 
+/** The lossless master an archive.org MP3 was encoded from. */
+export interface ArchiveLossless {
+  url: string
+  /** As shown to the listener: 'FLAC' or '24-bit FLAC'. */
+  label: string
+}
+
 /** A file inside an Internet Archive item (public domain recordings). */
 export interface ArchiveTrackInfo {
   itemId: string
   fileName: string
+  /** The MP3 — plays everywhere, and is what streams by default. */
   audioUrl: string
+  lossless?: ArchiveLossless
 }
 
 /**

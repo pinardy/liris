@@ -1,5 +1,6 @@
 import { fetchWithTimeout } from '../../lib/fetchWithTimeout'
-import type { Track } from '../../types/model'
+import type { ArchiveLossless, ArchiveTrackInfo, Track } from '../../types/model'
+import { registerLossless } from '../../lib/quality'
 import type { ParserKind } from './parse'
 
 /**
@@ -14,6 +15,10 @@ import type { ParserKind } from './parse'
  * - thumbnails: https://archive.org/services/img/<itemId>
  * Audio streams from https://archive.org/download/<itemId>/<file> with
  * Range-request support, so seeking works.
+ *
+ * The MP3s are what the catalog is built from. Where an item also holds the
+ * FLAC each MP3 was encoded from, that is carried along as an optional
+ * lossless source (see lib/quality).
  */
 
 export interface ArchiveCollection {
@@ -73,7 +78,7 @@ export function archiveThumbnail(itemId: string): string {
   return `https://archive.org/services/img/${itemId}`
 }
 
-interface ArchiveFile {
+export interface ArchiveFile {
   name: string
   format: string
   title?: string
@@ -81,6 +86,8 @@ interface ArchiveFile {
   album?: string
   length?: string
   track?: string
+  /** On a derived file: the name of the uploaded file it was made from. */
+  original?: string
 }
 
 interface ArchiveMetadataResponse {
@@ -116,26 +123,60 @@ export interface ArchiveAudioFile {
   creator?: string
   album?: string
   durationSec: number
+  lossless?: ArchiveLossless
 }
 
+/** archive.org's format names for FLAC: 'Flac' and '24bit Flac'. */
+const FLAC_FORMAT = /^(24bit )?flac$/i
+
 /**
- * Streamable audio files for an item, sorted by name — filenames embed work and
- * movement order, so a name sort keeps movements sequential.
+ * An item's MP3s in name order — filenames embed work and movement order, so
+ * a name sort keeps movements sequential — each paired with its FLAC master
+ * where the item has one. (ALAC masters are left out: only Safari plays them.)
  */
+export function mp3Files(itemId: string, files: ArchiveFile[]): (ArchiveFile & { lossless?: ArchiveLossless })[] {
+  const flac = new Map(files.filter((f) => FLAC_FORMAT.test(f.format)).map((f) => [f.name, f]))
+  return files
+    .filter((f) => f.format === 'VBR MP3')
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((f) => {
+      const master = f.original ? flac.get(f.original) : undefined
+      if (!master) return f
+      return {
+        ...f,
+        lossless: {
+          url: streamUrl(itemId, master.name),
+          label: /24bit/i.test(master.format) ? '24-bit FLAC' : 'FLAC',
+        },
+      }
+    })
+}
+
+export function archiveTrackInfo(
+  itemId: string,
+  file: { name: string; lossless?: ArchiveLossless },
+): ArchiveTrackInfo {
+  return {
+    itemId,
+    fileName: file.name,
+    audioUrl: streamUrl(itemId, file.name),
+    ...(file.lossless && { lossless: file.lossless }),
+  }
+}
+
+/** Streamable audio files for an item, in playing order. */
 export async function fetchArchiveFiles(itemId: string): Promise<ArchiveAudioFile[]> {
   const res = await fetchWithTimeout(`https://archive.org/metadata/${itemId}`)
   if (!res.ok) throw new Error(`archive.org request failed (HTTP ${res.status})`)
   const body = (await res.json()) as ArchiveMetadataResponse
-  return (body.files ?? [])
-    .filter((f) => f.format === 'VBR MP3')
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((f) => ({
-      name: f.name,
-      title: f.title,
-      creator: f.creator,
-      album: f.album,
-      durationSec: parseLength(f.length),
-    }))
+  return mp3Files(itemId, body.files ?? []).map((f) => ({
+    name: f.name,
+    title: f.title,
+    creator: f.creator,
+    album: f.album,
+    durationSec: parseLength(f.length),
+    lossless: f.lossless,
+  }))
 }
 
 export async function getArchiveCollectionTracks(
@@ -148,11 +189,7 @@ export async function getArchiveCollectionTracks(
   if (!res.ok) throw new Error(`archive.org request failed (HTTP ${res.status})`)
   const body = (await res.json()) as ArchiveMetadataResponse
 
-  const tracks = (body.files ?? [])
-    .filter((f) => f.format === 'VBR MP3')
-    // File names embed work + track order, so a name sort groups movements correctly.
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map(
+  const tracks = mp3Files(itemId, body.files ?? []).map(
       (f): Track => ({
         id: `arc:${itemId}:${f.name}`,
         source: 'archive',
@@ -161,14 +198,11 @@ export async function getArchiveCollectionTracks(
         album: collection.name,
         durationSec: parseLength(f.length),
         artworkUrl: archiveThumbnail(itemId),
-        archive: {
-          itemId,
-          fileName: f.name,
-          audioUrl: streamUrl(itemId, f.name),
-        },
+        archive: archiveTrackInfo(itemId, f),
         addedAt: 0,
       }),
     )
+  registerLossless(tracks)
 
   return { collection, tracks }
 }

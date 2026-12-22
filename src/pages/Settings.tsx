@@ -6,6 +6,13 @@ import { DownloadIcon } from '../components/common/icons'
 import { useUiStore } from '../lib/uiStore'
 import { formatBytes } from '../lib/format'
 import { toast } from '../lib/toast'
+import {
+  canPlayFlac,
+  downloadLossless,
+  setDownloadLossless,
+  setStreamLossless,
+  streamLossless,
+} from '../lib/quality'
 import { crossfadeSec, setCrossfadeSec } from '../player/audioEngine'
 import { exportBackup, importBackup } from '../services/db/backup'
 import { clearListeningData } from '../services/db/recents'
@@ -13,6 +20,8 @@ import { useConfirm } from '../hooks/useConfirm'
 
 export default function Settings() {
   const [crossfade, setCrossfade] = useState(crossfadeSec)
+  const [losslessStream, setLosslessStream] = useState(streamLossless)
+  const [losslessDownload, setLosslessDownload] = useState(downloadLossless)
   const [usage, setUsage] = useState<string>()
   const [busy, setBusy] = useState<'export' | 'import' | null>(null)
   const importInput = useRef<HTMLInputElement>(null)
@@ -109,6 +118,51 @@ export default function Settings() {
               Movements of a single work always segue gaplessly.
             </p>
           </div>
+          {canPlayFlac() && (
+            <div className="mt-3 rounded-lg bg-zinc-900/60 p-4">
+              <h3 className="text-sm font-medium">Lossless audio</h3>
+              <p className="mt-1 text-xs text-zinc-400">
+                The Musopen Collection and the Open Goldberg Variations keep
+                their FLAC masters; everything else plays as MP3 either way.
+                Lossless files are 5–15× larger.
+              </p>
+              <label className="mt-3 flex cursor-pointer items-center justify-between gap-4 text-sm">
+                <span>
+                  Stream lossless
+                  <span className="block text-xs text-zinc-400">
+                    Applies from the next track. Slower to start on a weak connection.
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={losslessStream}
+                  onChange={(e) => {
+                    setLosslessStream(e.target.checked)
+                    setStreamLossless(e.target.checked)
+                  }}
+                  className="size-4 shrink-0 accent-accent"
+                />
+              </label>
+              <label className="mt-3 flex cursor-pointer items-center justify-between gap-4 text-sm">
+                <span>
+                  Download lossless
+                  <span className="block text-xs text-zinc-400">
+                    For new downloads — up to 80 MB a movement. Existing
+                    downloads keep the quality they were saved in.
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={losslessDownload}
+                  onChange={(e) => {
+                    setLosslessDownload(e.target.checked)
+                    setDownloadLossless(e.target.checked)
+                  }}
+                  className="size-4 shrink-0 accent-accent"
+                />
+              </label>
+            </div>
+          )}
           <p className="mt-2 text-xs text-zinc-400">
             The equalizer and sleep timer live in the player bar while music is
             playing.

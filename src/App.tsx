@@ -100,6 +100,7 @@ function App() {
             <Route path="/quiz" element={<QuizPage />} />
             <Route path="/stats" element={<Stats />} />
             <Route path="/work/:id" element={<WorkPage />} />
+            <Route path="/essentials" element={<BrowsePage mode="essentials" />} />
             <Route path="/period/:slug" element={<BrowsePage mode="period" />} />
             <Route path="/form/:slug" element={<BrowsePage mode="form" />} />
             <Route path="/performer/:slug" element={<BrowsePage mode="performer" />} />

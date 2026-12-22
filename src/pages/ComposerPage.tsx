@@ -12,6 +12,7 @@ import ComposerAvatar from '../components/classical/ComposerAvatar'
 import WorkRow from '../components/classical/WorkRow'
 import { useClassicalIndex } from '../hooks/useClassicalIndex'
 import { formBySlug, workTracks } from '../lib/classical'
+import { startHere } from '../lib/essentials'
 import { composerLifespan } from '../lib/composers'
 import { imslpSearchUrl } from '../lib/imslp'
 import { usePlayerStore } from '../player/playerStore'
@@ -51,6 +52,8 @@ export default function ComposerPage() {
   }
   const groups = [...byForm.entries()].sort((a, b) => b[1].length - a[1].length)
   const allTracks = entry.works.flatMap(workTracks)
+  // Only worth a section when it narrows something down.
+  const picks = entry.works.length >= 5 ? startHere(entry.works) : []
 
   return (
     <>
@@ -127,6 +130,30 @@ export default function ComposerPage() {
             Scores on IMSLP ↗
           </a>
         </div>
+      )}
+
+      {picks.length > 0 && (
+        <section className="mb-8 rounded-xl bg-zinc-900/50 p-3">
+          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 px-2">
+            <h2 className="text-lg font-bold">Start here</h2>
+            <p className="text-xs text-zinc-400">
+              {entry.composer?.surname ?? entry.name}’s best-known works, per{' '}
+              <a
+                href="https://openopus.org"
+                target="_blank"
+                rel="noreferrer"
+                className="underline-offset-2 hover:text-white hover:underline"
+              >
+                Open Opus
+              </a>
+            </p>
+          </div>
+          <div className="flex flex-col">
+            {picks.map((work) => (
+              <WorkRow key={work.id} work={work} />
+            ))}
+          </div>
+        </section>
       )}
 
       {groups.map(([formSlug, works]) => (
