@@ -1,17 +1,64 @@
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react'
 import { useDialogBehavior } from '../../hooks/useDialogBehavior'
+import { workSlice } from '../../lib/classical'
+import { findComposer } from '../../lib/composers'
 import { useTrackArtwork } from '../../hooks/useTrackArtwork'
 import { usePlayerStore, type PersistedSession } from '../../player/playerStore'
-import { formatDuration } from '../../lib/format'
+import { formatDuration, plural } from '../../lib/format'
 import { toast } from '../../lib/toast'
 import { addTrackToPlaylist, createPlaylist } from '../../services/db/playlists'
 import type { Track } from '../../types/model'
 import ArtworkImage from '../common/ArtworkImage'
 import { CloseIcon, GripIcon } from '../common/icons'
 
+/**
+ * Heading for a run of movements from one work. Without it a queue of several
+ * works is a column of 'I. Allegro' / 'II. Andante' rows under a composer's
+ * name, with nothing to say which symphony each belongs to. Tapping it plays
+ * the work from its first movement.
+ */
+function WorkHeader({
+  tracks,
+  isCurrent,
+  isPlayed,
+  onPlay,
+}: {
+  tracks: Track[]
+  isCurrent: boolean
+  isPlayed: boolean
+  onPlay: () => void
+}) {
+  const first = tracks[0]
+  const artworkUrl = useTrackArtwork(first)
+  const totalSec = tracks.reduce((sum, t) => sum + t.durationSec, 0)
+  return (
+    <button
+      type="button"
+      onClick={onPlay}
+      aria-label={`Play ${first.album} from the start`}
+      className={`mt-2 flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-zinc-800/70 ${
+        isPlayed ? 'opacity-50 hover:opacity-100' : ''
+      }`}
+    >
+      <ArtworkImage src={artworkUrl} className="size-9 shrink-0" />
+      <span className="min-w-0">
+        <span
+          className={`line-clamp-2 text-sm font-semibold ${isCurrent ? 'text-accent' : 'text-white'}`}
+        >
+          {first.album}
+        </span>
+        <span className="block truncate text-xs text-zinc-400">
+          {first.artist} · {plural(tracks.length, 'movement')} · {formatDuration(totalSec)}
+        </span>
+      </span>
+    </button>
+  )
+}
+
 function QueueRow({
   track,
   index,
+  grouped,
   isCurrent,
   isPlayed,
   isDragging,
@@ -25,6 +72,9 @@ function QueueRow({
 }: {
   track: Track
   index: number
+  /** Sits under a WorkHeader, which already shows the artwork, work and
+   *  composer — so the row is just the movement. */
+  grouped: boolean
   isCurrent: boolean
   /** Above the playing row — already heard this session, so rendered dimmed. */
   isPlayed: boolean
@@ -38,6 +88,11 @@ function QueueRow({
   rowRef?: RefObject<HTMLDivElement | null>
 }) {
   const artworkUrl = useTrackArtwork(track)
+  // A lone movement (from Favorites, a playlist) still has to name its work.
+  const work = track.album && track.album !== track.title ? track.album : undefined
+  const subtitle = work
+    ? `${findComposer(track.artist)?.surname ?? track.artist} · ${work}`
+    : track.artist
   return (
     <div
       ref={rowRef}
@@ -68,14 +123,21 @@ function QueueRow({
         onClick={onPlay}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <ArtworkImage src={artworkUrl} className="size-9" />
+        {grouped ? (
+          // Keeps movement titles aligned under the header's text.
+          <span className="w-9 shrink-0" aria-hidden="true" />
+        ) : (
+          <ArtworkImage src={artworkUrl} className="size-9" />
+        )}
         <span className="min-w-0">
           <span
             className={`block truncate text-sm ${isCurrent ? 'text-accent' : 'text-white'}`}
           >
             {track.title}
           </span>
-          <span className="block truncate text-xs text-zinc-400">{track.artist}</span>
+          {!grouped && (
+            <span className="block truncate text-xs text-zinc-400">{subtitle}</span>
+          )}
         </span>
       </button>
       <span className="text-xs tabular-nums text-zinc-400">
@@ -173,6 +235,15 @@ export default function QueuePanel({ onClose }: { onClose: () => void }) {
   }
 
   const totalSec = queue.reduce((sum, t) => sum + t.durationSec, 0)
+
+  // For each row, the work run it belongs to — only runs of two or more get
+  // a heading; a single track describes itself.
+  const runs: { start: number; end: number }[] = []
+  for (let i = 0; i < queue.length; ) {
+    const run = workSlice(queue, i)
+    for (let j = i; j < run.end; j++) runs.push(run)
+    i = run.end
+  }
 
   return (
     <>
@@ -277,16 +348,28 @@ export default function QueuePanel({ onClose }: { onClose: () => void }) {
         {queue.length === 0 && (
           <p className="p-4 text-sm text-zinc-400">The queue is empty.</p>
         )}
-        {queue.map((track, i) => (
+        {queue.map((track, i) => {
+          const run = runs[i]
+          const grouped = run.end - run.start > 1
+          return (
           <Fragment key={`${track.id}-${i}`}>
             {currentIndex >= 0 && i === currentIndex + 1 && (
               <p className="mb-1 mt-3 px-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
                 Next up
               </p>
             )}
+            {grouped && i === run.start && (
+              <WorkHeader
+                tracks={queue.slice(run.start, run.end)}
+                isCurrent={currentIndex >= run.start && currentIndex < run.end}
+                isPlayed={run.end <= currentIndex}
+                onPlay={() => playFromQueue(run.start)}
+              />
+            )}
             <QueueRow
               track={track}
               index={i}
+              grouped={grouped}
               isCurrent={i === currentIndex}
               isPlayed={i < currentIndex}
               isDragging={dragIndex === i}
@@ -299,7 +382,8 @@ export default function QueuePanel({ onClose }: { onClose: () => void }) {
               rowRef={i === currentIndex ? currentRowRef : undefined}
             />
           </Fragment>
-        ))}
+          )
+        })}
       </div>
       </div>
     </>

@@ -19,6 +19,7 @@ export const SHORTCUTS: { keys: string; action: string }[] = [
   { keys: '← / →', action: 'Seek 10 seconds back / forward' },
   { keys: '↑ / ↓', action: 'Volume up / down' },
   { keys: 'N / P', action: 'Next / previous track' },
+  { keys: 'Shift+N / Shift+P', action: 'Next / previous work' },
   { keys: 'M', action: 'Mute' },
   { keys: 'S', action: 'Toggle shuffle' },
   { keys: 'R', action: 'Cycle repeat' },
@@ -56,9 +57,14 @@ export function useKeyboardShortcuts(): void {
         return
       }
 
-      if (e.shiftKey) return
       const state = usePlayerStore.getState()
       const hasTrack = state.currentIndex >= 0
+      // The only shifted bindings: the same keys as track skip, one level up.
+      if (e.shiftKey) {
+        if (hasTrack && e.code === 'KeyN') state.nextWork()
+        else if (hasTrack && e.code === 'KeyP') state.prevWork()
+        return
+      }
       switch (e.code) {
         case 'Space':
           e.preventDefault()

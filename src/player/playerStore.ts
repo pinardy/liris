@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { recordPlay } from '../services/db/recents'
+import { workSlice } from '../lib/classical'
 import type { Track } from '../types/model'
 import * as engine from './audioEngine'
 import { nextIndex, prevIndex, shuffled, shuffleQueue, type RepeatMode } from './queue'
@@ -78,13 +79,24 @@ export interface PlayerState {
   /**
    * Radio mode: shuffle GROUPS of tracks (whole works — a symphony is never
    * split mid-radio) into one queue and loop it endlessly. Turns repeat to
-   * 'all' (that's what makes it endless) and leaves the shuffle toggle off —
-   * toggling shuffle on would tear the works apart into single movements.
+   * 'all' (that's what makes it endless) and leaves the shuffle toggle off:
+   * the order is already random, and the toggle would only reshuffle it.
    */
   startRadio: (groups: Track[][]) => void
   togglePlay: () => void
   next: (auto?: boolean) => void
   prev: () => void
+  /**
+   * Skip the rest of the current work: jump to the first movement of the next
+   * one in the queue (wrapping to the top, like a manual `next`). With single
+   * tracks this is just `next`.
+   */
+  nextWork: () => void
+  /**
+   * Back to the first movement of the current work — or, when already at its
+   * very start, to the first movement of the work before it.
+   */
+  prevWork: () => void
   seek: (sec: number) => void
   setVolume: (v: number) => void
   toggleMute: () => void
@@ -181,9 +193,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       set({ radioMode: false })
       const { shuffle } = get()
       if (shuffle) {
-        const shuffledTracks = shuffleQueue(tracks, startIndex)
-        set({ queue: shuffledTracks, originalQueue: tracks })
-        startTrack(0)
+        // Shuffle moves whole works: the chosen one leads, entered at the
+        // movement that was tapped.
+        const { queue, index } = shuffleQueue(tracks, startIndex)
+        set({ queue, originalQueue: tracks })
+        startTrack(index)
       } else {
         set({ queue: tracks, originalQueue: null })
         startTrack(startIndex)
@@ -266,6 +280,34 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       startTrack(prevIndex(queue.length, currentIndex, repeat))
     },
 
+    nextWork: () => {
+      const { queue, currentIndex } = get()
+      if (queue.length === 0) return
+      const { end } = workSlice(queue, currentIndex)
+      startTrack(end < queue.length ? end : 0)
+    },
+
+    prevWork: () => {
+      const { queue, currentIndex, positionSec, repeat } = get()
+      if (queue.length === 0) return
+      const { start } = workSlice(queue, currentIndex)
+      // Mid-work, "previous" means the top of this work, as `prev` means the
+      // top of this track.
+      if (currentIndex > start || positionSec > 3) {
+        startTrack(start)
+        return
+      }
+      if (start > 0) {
+        startTrack(workSlice(queue, start - 1).start)
+        return
+      }
+      if (repeat === 'all' && queue.length > 1) {
+        startTrack(workSlice(queue, queue.length - 1).start)
+        return
+      }
+      get().seek(0)
+    },
+
     seek: (sec) => {
       const { queue, currentIndex, durationSec } = get()
       const track = queue[currentIndex]
@@ -315,11 +357,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       }
       const current = queue[currentIndex]
       if (!shuffle) {
+        const next = shuffleQueue(queue, currentIndex)
         set({
           shuffle: true,
           originalQueue: queue,
-          queue: shuffleQueue(queue, currentIndex),
-          currentIndex: 0,
+          queue: next.queue,
+          currentIndex: next.index,
         })
       } else {
         const restored = originalQueue ?? queue

@@ -58,7 +58,7 @@ npm run preview   # production build — use this to test PWA/offline behaviour
 
 ## Player features
 
-Every work page links to its score on IMSLP and, for vocal works, to the libretto or liturgical text on Wikisource (both as searches, since neither site names pages predictably). Playlists, favorites and recently-played live in IndexedDB. Full queue with drag-to-reorder, play-next, shuffle and repeat; Media Session lock-screen controls; offline downloads; sleep timer; an opt-in Web Audio equalizer with spectrum visualiser; JSON backup/restore; and a responsive layout with a mobile full-screen now-playing view.
+Every work page links to its score on IMSLP and, for vocal works, to the libretto or liturgical text on Wikisource (both as searches, since neither site names pages predictably). Playlists, favorites and recently-played live in IndexedDB. Full queue grouped by work, with drag-to-reorder, play-next and repeat; shuffle that moves whole works and never reorders their movements; skip by work as well as by track (Shift+N / Shift+P); Media Session lock-screen controls; offline downloads; sleep timer; an opt-in Web Audio equalizer with spectrum visualiser; JSON backup/restore; and a responsive layout with a mobile full-screen now-playing view.
 
 ## Deployment
 

@@ -10,7 +10,7 @@ function formatRate(rate: number): string {
  * compact chip ('1×'), highlighted whenever it isn't normal so a slowed
  * session is never a mystery. Radio streams always play at 1× regardless.
  */
-export default function PlaybackSpeedMenu() {
+export default function PlaybackSpeedMenu({ align }: { align?: 'start' | 'center' | 'end' }) {
   const playbackRate = usePlayerStore((s) => s.playbackRate)
   const preservePitch = usePlayerStore((s) => s.preservePitch)
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate)
@@ -23,6 +23,7 @@ export default function PlaybackSpeedMenu() {
       trigger={formatRate(playbackRate)}
       triggerClassName="text-xs font-bold tabular-nums"
       closeLabel="Close speed menu"
+      align={align}
       panelClassName="w-48 py-1"
     >
       {(close) => (

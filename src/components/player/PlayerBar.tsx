@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { useTrackArtwork } from '../../hooks/useTrackArtwork'
 import { useSwipe } from '../../hooks/useSwipe'
@@ -46,7 +46,8 @@ export default function PlayerBar() {
   const queueOpen = useUiStore((s) => s.queueOpen)
   const setQueueOpen = useUiStore((s) => s.setQueueOpen)
   const toggleQueue = useUiStore((s) => s.toggleQueue)
-  const [nowPlayingOpen, setNowPlayingOpen] = useState(false)
+  const nowPlayingOpen = useUiStore((s) => s.nowPlayingOpen)
+  const setNowPlayingOpen = useUiStore((s) => s.setNowPlayingOpen)
   const artworkUrl = useTrackArtwork(track)
   const workId = track ? workIdForTrack(track) : undefined
   // Where in the work we are, which a movement title alone ('II. Andante')
@@ -63,6 +64,13 @@ export default function PlayerBar() {
     onSwipeLeft: () => next(),
     onSwipeRight: () => prev(),
   })
+
+  // The sheet unmounts when the queue empties; without this its open flag
+  // would outlive it and reopen the sheet on the next play.
+  const hasTrack = Boolean(track)
+  useEffect(() => {
+    if (!hasTrack) setNowPlayingOpen(false)
+  }, [hasTrack, setNowPlayingOpen])
 
   if (!track) {
     return (
@@ -141,6 +149,7 @@ export default function PlayerBar() {
               onClick={toggleShuffle}
               aria-label={shuffle ? 'Shuffle on' : 'Shuffle off'}
               aria-pressed={shuffle}
+              title="Shuffle — works stay whole, movements in order"
               className={`relative hidden size-11 items-center justify-center md:flex ${
                 shuffle
                   ? 'text-accent after:absolute after:bottom-1.5 after:h-0.5 after:w-4 after:rounded-full after:bg-accent'
@@ -153,6 +162,7 @@ export default function PlayerBar() {
               type="button"
               onClick={prev}
               aria-label="Previous track"
+              title="Previous track (Shift+P: previous work)"
               className="hidden size-11 items-center justify-center text-zinc-300 hover:text-white md:flex"
             >
               <SkipPrevIcon />
@@ -188,6 +198,7 @@ export default function PlayerBar() {
               type="button"
               onClick={() => next()}
               aria-label="Next track"
+              title="Next track (Shift+N: next work)"
               className="flex size-11 items-center justify-center text-zinc-300 hover:text-white"
             >
               <SkipNextIcon />
