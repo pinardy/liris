@@ -181,6 +181,20 @@ export function isSameWork(a: Track, b: Track): boolean {
 }
 
 /**
+ * The title to give the OS (lock screen, notification, car display). Those
+ * surfaces show a title and an artist and usually nothing else, so a catalog
+ * movement has to carry its work with it: 'II. Andante' under 'Beethoven'
+ * could be any of a dozen pieces. Catalog tracks only — elsewhere `album` is
+ * a disc or a station, not a work.
+ */
+export function mediaTitle(track: Track): string {
+  if (track.source !== 'archive' || !track.album || track.album === track.title) {
+    return track.title
+  }
+  return `${track.album}: ${track.title}`
+}
+
+/**
  * The contiguous run of queue tracks belonging to the track at `index` —
  * this performance's movements, in order — as [start, end). A track with no
  * work (radio, sparse local files) is a run of one.

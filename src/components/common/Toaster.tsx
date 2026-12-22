@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { onToast, type ToastPayload } from '../../lib/toast'
+import { useUiStore } from '../../lib/uiStore'
 import { CloseIcon } from './icons'
 
 interface ToastItem extends ToastPayload {
@@ -21,6 +22,7 @@ let toastId = 0
 export default function Toaster() {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
+  const overSheet = useUiStore((s) => s.nowPlayingOpen)
 
   const dismiss = useCallback((id: number) => {
     const timer = timers.current.get(id)
@@ -84,10 +86,15 @@ export default function Toaster() {
     // screen readers ignore announcements from an element added at the same
     // moment as its text. Container ignores pointer events; each toast opts
     // back in, so toasts never block the player bar underneath.
+    // Normally they float just above the player bar. The now-playing sheet
+    // puts its transport exactly there, so while it is open they move to the
+    // top, under its row of buttons, where only artwork sits behind them.
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed bottom-36 left-1/2 z-50 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2 md:bottom-24"
+      className={`pointer-events-none fixed left-1/2 z-50 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2 ${
+        overSheet ? 'top-sheet-toast' : 'bottom-36 md:bottom-24'
+      }`}
     >
       {toasts.map((t) => (
         <div

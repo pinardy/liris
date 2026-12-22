@@ -15,7 +15,7 @@ const OPTIONS: { label: string; value: SleepTimerOption; title?: string }[] = [
   },
 ]
 
-export default function SleepTimerMenu() {
+export default function SleepTimerMenu({ align }: { align?: 'start' | 'center' | 'end' }) {
   const sleepTimer = usePlayerStore((s) => s.sleepTimer)
   const setSleepTimer = usePlayerStore((s) => s.setSleepTimer)
 
@@ -34,6 +34,7 @@ export default function SleepTimerMenu() {
       active={sleepTimer !== null}
       trigger={<MoonIcon width="18" height="18" />}
       closeLabel="Close sleep timer menu"
+      align={align}
       panelClassName="w-44 py-1"
     >
       {(close) => (

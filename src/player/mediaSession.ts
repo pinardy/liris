@@ -1,3 +1,4 @@
+import { mediaTitle } from '../lib/classical'
 import type { Track } from '../types/model'
 import { usePlayerStore } from './playerStore'
 import { resolveArtworkUrl } from './resolveSource'
@@ -52,7 +53,7 @@ export async function updateMediaSession(track: Track): Promise<void> {
   if (artworkUrl?.startsWith('blob:')) lastArtworkObjectUrl = artworkUrl
 
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: track.title,
+    title: mediaTitle(track),
     artist: track.artist,
     album: track.album ?? '',
     // No `sizes`: the real dimensions are unknown here, and claiming 512×512

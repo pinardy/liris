@@ -89,6 +89,12 @@ body {
   padding-right: calc(1.5rem + env(safe-area-inset-right));
 }
 
+/* Just below the now-playing sheet's top row of buttons (its p-6-safe
+   padding, the grabber and one 44px row) — where toasts go while it is open. */
+@utility top-sheet-toast {
+  top: calc(5.75rem + env(safe-area-inset-top));
+}
+
 /*
  * Seek slider: the input itself is a tall touch target (its height comes from
  * utility classes); only the track drawn inside it stays slim. appearance-none

@@ -54,7 +54,7 @@ function Visualizer() {
   )
 }
 
-export default function EqualizerPanel() {
+export default function EqualizerPanel({ align }: { align?: 'start' | 'center' | 'end' }) {
   const [enabled, setEnabled] = useState(isFxEnabled)
   const [gains, setGains] = useState(loadGains)
   const [enabling, setEnabling] = useState(false)
@@ -87,6 +87,7 @@ export default function EqualizerPanel() {
       active={enabled}
       trigger={<SlidersIcon width="18" height="18" />}
       closeLabel="Close equalizer"
+      align={align}
       panelClassName="w-72 p-4"
     >
       {() => (

@@ -4,6 +4,7 @@ import {
   detectCatalogue,
   detectForm,
   isSameWork,
+  mediaTitle,
   movementPosition,
   normalizeWorkTitle,
   relatedWorks,
@@ -136,6 +137,25 @@ describe('isSameWork', () => {
   it('never groups tracks without an album', () => {
     const a = track({ album: undefined })
     expect(isSameWork(a, a)).toBe(false)
+  })
+})
+
+describe('mediaTitle', () => {
+  it('names the work ahead of a catalog movement', () => {
+    expect(mediaTitle(track({ title: 'II. Andante', album: 'Symphony No. 5' }))).toBe(
+      'Symphony No. 5: II. Andante',
+    )
+  })
+
+  it('leaves a single-movement work alone', () => {
+    expect(mediaTitle(track({ title: 'Nocturne', album: 'Nocturne' }))).toBe('Nocturne')
+    expect(mediaTitle(track({ title: 'Nocturne' }))).toBe('Nocturne')
+  })
+
+  it('does not treat an imported file\'s album as a work', () => {
+    expect(mediaTitle(track({ source: 'local', title: 'Track 1', album: 'Some Disc' }))).toBe(
+      'Track 1',
+    )
   })
 })
 

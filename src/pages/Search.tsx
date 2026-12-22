@@ -12,6 +12,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { formBySlug, forms, workDuration } from '../lib/classical'
 import { composerLifespan, fold, periods } from '../lib/composers'
 import { detectInstruments, instruments } from '../lib/performers'
+import { matchesTokens, queryTokens } from '../lib/search'
 import { usePlayerStore } from '../player/playerStore'
 import { db } from '../services/db/db'
 import { plural } from '../lib/format'
@@ -33,7 +34,11 @@ export default function Search() {
   const debounced = useDebouncedValue(fold(query.trim()), 250)
   const anyFacet = Boolean(periodSlug || formSlug || instrumentSlug || performerSlug || maxMin)
   // Facets alone are a valid search: 'all Baroque concertos' needs no text.
-  const enabled = debounced.length > 0 || anyFacet
+  // Every word must match, but anywhere and in any order: 'beethoven symphony'
+  // has to find a work whose title never mentions Beethoven.
+  const tokens = queryTokens(debounced)
+  const hasText = tokens.length > 0
+  const enabled = hasText || anyFacet
 
   const { data: index, loading } = useClassicalIndex()
   const playQueue = usePlayerStore((s) => s.playQueue)
@@ -56,27 +61,22 @@ export default function Search() {
   // Facets describe catalog works, not raw tracks, so they can't filter these
   // — but silently dropping your own files from the results was worse. They
   // stay, under a heading that says the filters don't apply to them.
-  const showCollection = debounced.length > 0
+  const showCollection = hasText
   const collectionTracks = useLiveQuery(async () => {
     if (!showCollection) return []
     const all = await db.tracks.toArray()
     return all
-      .filter(
-        (t) =>
-          fold(t.title).includes(debounced) ||
-          fold(t.artist).includes(debounced) ||
-          fold(t.album ?? '').includes(debounced),
-      )
+      .filter((t) => matchesTokens(`${t.title} ${t.artist} ${t.album ?? ''}`, tokens))
       .slice(0, 12)
   }, [debounced, showCollection])
 
   const periodName = periods.find((p) => p.slug === periodSlug)?.name
 
   const composers =
-    enabled && debounced.length > 0 && !formSlug && !instrumentSlug && !performerSlug && !maxMin
+    hasText && !formSlug && !instrumentSlug && !performerSlug && !maxMin
       ? (index?.composers ?? []).filter(
           (c) =>
-            fold(c.name).includes(debounced) &&
+            matchesTokens(c.name, tokens) &&
             (!periodName || c.composer?.period === periodName),
         )
       : []
@@ -89,10 +89,8 @@ export default function Search() {
     ? baseWorks
         .filter(
           (w) =>
-            (debounced.length === 0 ||
-              fold(w.title).includes(debounced) ||
-              fold(w.composerName).includes(debounced) ||
-              fold(w.catalogue ?? '').includes(debounced)) &&
+            (!hasText ||
+              matchesTokens(`${w.title} ${w.composerName} ${w.catalogue ?? ''}`, tokens)) &&
             (!periodName || w.period === periodName) &&
             (!formSlug || w.formSlug === formSlug) &&
             (!instrumentSlug || detectInstruments(w.title).includes(instrumentSlug)) &&
@@ -309,13 +307,13 @@ export default function Search() {
       {nothing && (
         <EmptyState
           title={
-            debounced.length > 0
+            hasText
               ? `Nothing found for “${query.trim()}”`
               : 'Nothing matches these filters'
           }
           action={{ label: 'Browse composers', to: '/composers' }}
         >
-          {debounced.length > 0
+          {hasText
             ? 'Try a different spelling, loosen a filter, or browse by composer instead.'
             : 'Try loosening a filter.'}
         </EmptyState>

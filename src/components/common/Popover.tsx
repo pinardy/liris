@@ -11,6 +11,10 @@ interface Props {
   /** Width and padding of the panel, e.g. 'w-48 py-1'. */
   panelClassName: string
   closeLabel?: string
+  /** Which way the panel hangs off the trigger. 'end' (default) suits the
+   *  right-hand side of the player bar; 'center' and 'start' are for triggers
+   *  elsewhere, where an end-aligned panel would run off the screen. */
+  align?: 'start' | 'center' | 'end'
   /** Receives `close` so a choice can dismiss the panel. */
   children: (close: () => void) => ReactNode
 }
@@ -27,6 +31,7 @@ export default function Popover({
   triggerClassName = '',
   panelClassName,
   closeLabel = 'Close',
+  align = 'end',
   children,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -56,7 +61,13 @@ export default function Popover({
             onClick={close}
           />
           <div
-            className={`absolute bottom-full right-0 z-40 mb-2 rounded-md border border-zinc-700 bg-zinc-800 shadow-xl ${panelClassName}`}
+            className={`absolute bottom-full z-40 mb-2 rounded-md border border-zinc-700 bg-zinc-800 shadow-xl ${
+              align === 'start'
+                ? 'left-0'
+                : align === 'center'
+                  ? 'left-1/2 -translate-x-1/2'
+                  : 'right-0'
+            } ${panelClassName}`}
           >
             {children(close)}
           </div>

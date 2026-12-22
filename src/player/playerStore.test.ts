@@ -74,6 +74,104 @@ describe('startRadio', () => {
   })
 })
 
+describe('shuffle', () => {
+  const queue = [
+    track('a1', 'Work A'),
+    track('a2', 'Work A'),
+    track('a3', 'Work A'),
+    track('b1', 'Work B'),
+    track('b2', 'Work B'),
+    track('c1', 'Work C'),
+  ]
+
+  function expectWorksIntact(ids: string[]) {
+    expect([...ids].sort()).toEqual(['a1', 'a2', 'a3', 'b1', 'b2', 'c1'])
+    const a = ids.indexOf('a1')
+    expect(ids.slice(a, a + 3)).toEqual(['a1', 'a2', 'a3'])
+    const b = ids.indexOf('b1')
+    expect(ids.slice(b, b + 2)).toEqual(['b1', 'b2'])
+  }
+
+  it('playing with shuffle on keeps movements together and starts on the tapped one', () => {
+    usePlayerStore.setState({ shuffle: true })
+    usePlayerStore.getState().playQueue(queue, 4)
+    const s = usePlayerStore.getState()
+    expectWorksIntact(s.queue.map((t) => t.id))
+    expect(s.queue.slice(0, 2).map((t) => t.id)).toEqual(['b1', 'b2'])
+    expect(s.queue[s.currentIndex].id).toBe('b2')
+    expect(engine.loadAndPlay).toHaveBeenCalledWith(queue[4])
+    expect(s.originalQueue).toEqual(queue)
+  })
+
+  it('toggling shuffle keeps the playing movement and its work in place', () => {
+    usePlayerStore.getState().playQueue(queue, 1)
+    usePlayerStore.getState().toggleShuffle()
+    let s = usePlayerStore.getState()
+    expectWorksIntact(s.queue.map((t) => t.id))
+    expect(s.queue.slice(0, 3).map((t) => t.id)).toEqual(['a1', 'a2', 'a3'])
+    expect(s.currentIndex).toBe(1)
+
+    usePlayerStore.getState().toggleShuffle()
+    s = usePlayerStore.getState()
+    expect(s.queue).toEqual(queue)
+    expect(s.currentIndex).toBe(1)
+  })
+})
+
+describe('skipping by work', () => {
+  const queue = [
+    track('a1', 'Work A'),
+    track('a2', 'Work A'),
+    track('a3', 'Work A'),
+    track('b1', 'Work B'),
+    track('b2', 'Work B'),
+  ]
+  const current = () => {
+    const s = usePlayerStore.getState()
+    return s.queue[s.currentIndex].id
+  }
+
+  it('nextWork jumps to the first movement of the following work', () => {
+    usePlayerStore.getState().playQueue(queue, 1)
+    usePlayerStore.getState().nextWork()
+    expect(current()).toBe('b1')
+  })
+
+  it('nextWork from the last work wraps to the top, like a manual next', () => {
+    usePlayerStore.getState().playQueue(queue, 4)
+    usePlayerStore.getState().nextWork()
+    expect(current()).toBe('a1')
+  })
+
+  it('prevWork mid-work returns to its first movement', () => {
+    usePlayerStore.getState().playQueue(queue, 4)
+    usePlayerStore.getState().prevWork()
+    expect(current()).toBe('b1')
+  })
+
+  it('prevWork at the start of a work goes to the start of the one before', () => {
+    usePlayerStore.getState().playQueue(queue, 3)
+    usePlayerStore.getState().prevWork()
+    expect(current()).toBe('a1')
+  })
+
+  it('prevWork a few seconds into a first movement restarts it instead', () => {
+    usePlayerStore.getState().playQueue(queue, 3)
+    usePlayerStore.setState({ positionSec: 20 })
+    usePlayerStore.getState().prevWork()
+    expect(current()).toBe('b1')
+  })
+
+  it('prevWork at the very top wraps only under repeat-all', () => {
+    usePlayerStore.getState().playQueue(queue, 0)
+    usePlayerStore.getState().prevWork()
+    expect(current()).toBe('a1')
+    usePlayerStore.setState({ repeat: 'all' })
+    usePlayerStore.getState().prevWork()
+    expect(current()).toBe('b1')
+  })
+})
+
 describe('queue editing', () => {
   it('removeFromQueue keeps currentIndex pointing at the same track', () => {
     usePlayerStore.getState().playQueue([track('a'), track('b'), track('c')], 1)

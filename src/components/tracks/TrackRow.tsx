@@ -1,6 +1,7 @@
 import { useContext, type ReactNode } from 'react'
 import type { Track } from '../../types/model'
 import { useTrackArtwork } from '../../hooks/useTrackArtwork'
+import { findComposer } from '../../lib/composers'
 import { formatDuration } from '../../lib/format'
 import { usePlayerStore } from '../../player/playerStore'
 import ArtworkImage from '../common/ArtworkImage'
@@ -28,18 +29,30 @@ export default function TrackRow({ track, index, onPlay, actions, variant = 'def
   // Which rows will still play with no network — the whole point of the
   // download feature, and previously only discoverable through a menu label.
   const isDownloaded = useContext(DownloadedIdsContext)?.has(track.id) ?? false
+  // A movement title alone ('II. Andante') says nothing in History or
+  // Favorites. Desktop names the work in its own column; a phone has no room
+  // for one, so there the work shares the second line — surname first, so a
+  // long work title can never push the composer off the row.
+  const work = track.album && track.album !== track.title ? track.album : undefined
+  const surname = work ? (findComposer(track.artist)?.surname ?? track.artist) : undefined
 
   return (
     <div
-      className={`group grid grid-cols-[2.75rem_1fr_auto] items-center gap-3 rounded-md px-2 py-1.5 [contain-intrinsic-size:auto_52px] [content-visibility:auto] hover:bg-zinc-800/70 has-[[aria-expanded=true]]:[content-visibility:visible] ${
-        compact ? '' : 'md:grid-cols-[2rem_4fr_3fr_auto]'
+      className={`group grid items-center gap-3 rounded-md px-2 py-1.5 [contain-intrinsic-size:auto_52px] [content-visibility:auto] hover:bg-zinc-800/70 has-[[aria-expanded=true]]:[content-visibility:visible] ${
+        compact
+          ? 'grid-cols-[2.75rem_1fr_auto]'
+          : 'grid-cols-[1fr_auto] md:grid-cols-[2rem_4fr_3fr_auto]'
       } ${isCurrent ? 'text-accent' : ''}`}
     >
       <button
         type="button"
         onClick={onPlay}
         aria-label={`Play ${track.title}`}
-        className="relative flex size-11 items-center justify-center text-sm text-zinc-400 md:size-8"
+        // Outside a work's own page the running number means little, and on
+        // a phone its column costs a fifth of the row — the text needs it more.
+        className={`relative size-11 items-center justify-center text-sm text-zinc-400 md:size-8 ${
+          compact ? 'flex' : 'hidden md:flex'
+        }`}
       >
         <span className="group-hover:invisible">{index + 1}</span>
         <PlayIcon
@@ -63,9 +76,19 @@ export default function TrackRow({ track, index, onPlay, actions, variant = 'def
           >
             {track.title}
           </span>
-          {!compact && (
-            <span className="block truncate text-xs text-zinc-400">{track.artist}</span>
-          )}
+          {!compact &&
+            (work ? (
+              <>
+                <span className="line-clamp-2 text-xs text-zinc-400 md:hidden">
+                  {surname} · {work}
+                </span>
+                <span className="hidden truncate text-xs text-zinc-400 md:block">
+                  {track.artist}
+                </span>
+              </>
+            ) : (
+              <span className="block truncate text-xs text-zinc-400">{track.artist}</span>
+            ))}
         </span>
       </button>
 
