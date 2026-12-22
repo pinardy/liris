@@ -122,6 +122,7 @@ const OPEN_OPUS: [work: string, flags: Flags, ids: string[]][] = [
       'chopin--waltz-op-64-no-2-in-c-sharp-minor',
     ],
   ],
+  ['Coppélia', 'r', ['delibes--notturno-from-coppelia']],
   [
     'String Quartet no. 12 in F, op. 96, "American"',
     'pr',
@@ -175,6 +176,7 @@ const OPEN_OPUS: [work: string, flags: Flags, ids: string[]][] = [
   ['Les Préludes, S.97', 'pr', ['liszt--les-preludes']],
   ['Liebesträume', 'p', ['liszt--liebestraum-no-3-in-a-flat']],
   ['Symphony no. 5 in C sharp minor', 'pr', ['mahler--symphony-no-5']],
+  ['Méditation, for violin and orchestra', 'pr', ['massenet--meditation-from-thais']],
   [
     'A Midsummer Night\'s Dream, op. 61',
     'pr',
@@ -286,6 +288,7 @@ const OPEN_OPUS: [work: string, flags: Flags, ids: string[]][] = [
   ],
   ['Kinderszenen, op. 15', 'p', ['schumann--traumerei']],
   ['Finlandia, op. 26', 'pr', ['sibelius--finlandia']],
+  ['The Bartered Bride, JB 1:100', 'pr', ['smetana--the-bartered-bride']],
   ['Má vlast, JB 1:112', 'pr', ['smetana--ma-vlast', 'smetana--the-moldau']],
   ['An der schönen, blauen Donau, op. 314', 'pr', ['strauss-ii--the-blue-danube']],
   ['Kaiser-Walzer, op. 437', 'pr', ['strauss-ii--emperor-waltz']],

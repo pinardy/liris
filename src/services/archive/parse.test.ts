@@ -86,6 +86,33 @@ describe('masterpieces parser', () => {
     expect(parsed?.workTitle).toBe('Barcarolle, from "The Tales of Hoffmann"')
   })
 
+  it('reads the composer through a misspelt file name', () => {
+    const parsed = parseFile('masterpieces', {
+      name: '1866 Smetna- The Bartered Bride - Overture.mp3',
+      title: '1866 Smetna: The Bartered Bride - Overture',
+    })
+    expect(parsed?.composerRaw).toBe('Bedřich Smetana')
+    expect(parsed?.workTitle).toBe('The Bartered Bride')
+    expect(parsed?.movementTitle).toBe('Overture')
+  })
+
+  it('keeps pieces by the collection\'s less famous composers', () => {
+    const files = [
+      ['1846 Suppe - Poet and Peasant - Overture', 'Franz von Suppé', 'Poet and Peasant'],
+      ['1858 Rubinstein: Melody in F', 'Anton Rubinstein', 'Melody in F'],
+      ['1870 Delibes: Notturno, from "Coppelia"', 'Léo Delibes', 'Notturno, from "Coppelia"'],
+      ['1894 Massenet - Meditation, from "Thais"', 'Jules Massenet', 'Meditation, from "Thais"'],
+    ]
+    for (const [title, composer, work] of files) {
+      const parsed = parseFile('masterpieces', {
+        name: `${title.replace(':', '-').replace(/"/g, "'")}.mp3`,
+        title,
+      })
+      expect(parsed?.composerRaw).toBe(composer)
+      expect(parsed?.workTitle).toBe(work)
+    }
+  })
+
   it('resolves curated unattributed works', () => {
     const parsed = parseFile('masterpieces', {
       name: '1787 Eine kleine Nachtmusik.mp3',
