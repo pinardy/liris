@@ -77,6 +77,15 @@ describe('masterpieces parser', () => {
     expect(parsed?.workTitle).toBe('Fur Elise')
   })
 
+  it('reads a composer whose name contains another composer\'s', () => {
+    const parsed = parseFile('masterpieces', {
+      name: "1864 Offenbach- Barcarolle, from 'The Tales of Hoffmann'.mp3",
+      title: '1864 Offenbach: Barcarolle, from "The Tales of Hoffmann"',
+    })
+    expect(parsed?.composerRaw).toBe('Jacques Offenbach')
+    expect(parsed?.workTitle).toBe('Barcarolle, from "The Tales of Hoffmann"')
+  })
+
   it('resolves curated unattributed works', () => {
     const parsed = parseFile('masterpieces', {
       name: '1787 Eine kleine Nachtmusik.mp3',

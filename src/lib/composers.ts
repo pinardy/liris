@@ -111,6 +111,7 @@ export const composers: Composer[] = [
   { slug: 'liszt', name: 'Franz Liszt', surname: 'Liszt', born: 1811, died: 1886, period: 'Romantic', nationality: 'Hungarian', aliases: ['liszt', 'franz liszt'] },
   { slug: 'wagner', name: 'Richard Wagner', surname: 'Wagner', born: 1813, died: 1883, period: 'Romantic', nationality: 'German', aliases: ['wagner', 'richard wagner'] },
   { slug: 'verdi', name: 'Giuseppe Verdi', surname: 'Verdi', born: 1813, died: 1901, period: 'Romantic', nationality: 'Italian', aliases: ['verdi', 'giuseppe verdi'] },
+  { slug: 'offenbach', name: 'Jacques Offenbach', surname: 'Offenbach', born: 1819, died: 1880, period: 'Romantic', nationality: 'German-French', aliases: ['offenbach', 'jacques offenbach'] },
   { slug: 'franck', name: 'César Franck', surname: 'Franck', born: 1822, died: 1890, period: 'Romantic', nationality: 'Belgian-French', aliases: ['franck', 'cesar franck', 'césar franck'] },
   { slug: 'smetana', name: 'Bedřich Smetana', surname: 'Smetana', born: 1824, died: 1884, period: 'Romantic', nationality: 'Czech', aliases: ['smetana', 'bedrich smetana', 'bedřich smetana'] },
   { slug: 'bruckner', name: 'Anton Bruckner', surname: 'Bruckner', born: 1824, died: 1896, period: 'Romantic', nationality: 'Austrian', aliases: ['bruckner'] },
@@ -295,6 +296,22 @@ for (const c of composers) {
 const bySlug = new Map(composers.map((c) => [c.slug, c]))
 
 /**
+ * Aliases as they may appear inside a longer string: whole names only, so
+ * 'bach' is not found in 'Offenbach'. Longest first, so 'johann strauss ii'
+ * wins over 'j. strauss'.
+ */
+const embedded = [...byAlias.entries()]
+  .filter(([alias]) => alias.length > 3)
+  .sort((a, b) => b[0].length - a[0].length)
+  .map(([alias, composer]) => ({
+    pattern: new RegExp(
+      `(?<!\\p{L})${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`,
+      'u',
+    ),
+    composer,
+  }))
+
+/**
  * Resolve a raw name from catalog metadata to a known composer. Handles exact
  * names, surnames, accented spellings and names embedded in a longer string
  * (e.g. 'Bach , Oboe Concerto in D minor').
@@ -304,14 +321,7 @@ export function findComposer(raw: string): Composer | undefined {
   if (!key) return undefined
   const direct = byAlias.get(key)
   if (direct) return direct
-  // Longest aliases first so 'johann strauss ii' wins over 'j. strauss'.
-  const candidates = [...byAlias.entries()]
-    .filter(([alias]) => alias.length > 3)
-    .sort((a, b) => b[0].length - a[0].length)
-  for (const [alias, composer] of candidates) {
-    if (key.includes(alias)) return composer
-  }
-  return undefined
+  return embedded.find(({ pattern }) => pattern.test(key))?.composer
 }
 
 export function composerBySlug(slug: string): Composer | undefined {

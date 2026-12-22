@@ -256,6 +256,8 @@ const OPEN_OPUS: [work: string, flags: Flags, ids: string[]][] = [
       'mozart--violin-concerto-no-5-in-a',
     ],
   ],
+  ["Les contes d'Hoffmann", 'r', ['offenbach--barcarolle-from-the-tales-of-hoffmann']],
+  ['Orphée aux Enfers', 'pr', ['offenbach--orpheus-in-the-underworld']],
   [
     'Canon and Gigue in D major, for 3 violins and continuo, T.337, "Pachelbel\'s Canon"',
     'pr',
