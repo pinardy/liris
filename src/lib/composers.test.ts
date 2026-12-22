@@ -44,6 +44,14 @@ describe('findComposer', () => {
     expect(findComposer('Bach , Oboe Concerto in D minor')?.slug).toBe('bach')
   })
 
+  it('matches whole names only, not a name inside another', () => {
+    // 'Offenbach' contains 'bach'; his works used to land on Bach's page.
+    expect(findComposer('Offenbach- Orpheus in the Underworld')?.slug).toBe('offenbach')
+    expect(findComposer('Hallenbach , Fantasia')).toBeUndefined()
+    expect(findComposer('J. Strauss II- Emperor Waltz')?.slug).toBe('strauss-ii')
+    expect(findComposer('Rimsky-Korsakov- Alborado')?.slug).toBe('rimsky-korsakov')
+  })
+
   it('does not confuse the two Strausses', () => {
     expect(findComposer('Johann Strauss II')?.slug).toBe('strauss-ii')
     expect(findComposer('Richard Strauss')?.slug).toBe('strauss-r')

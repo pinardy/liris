@@ -6,7 +6,7 @@ Live at **https://pinardy.github.io/liris/**
 
 ## Music sources
 
-Public-domain recordings from the Internet Archive, indexed into a catalog at runtime (about 230 works by 34 composers):
+Public-domain recordings from the Internet Archive, indexed into a catalog at runtime (about 240 works by 39 composers):
 
 | Collection | Licence |
 |---|---|

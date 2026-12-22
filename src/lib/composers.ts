@@ -111,18 +111,23 @@ export const composers: Composer[] = [
   { slug: 'liszt', name: 'Franz Liszt', surname: 'Liszt', born: 1811, died: 1886, period: 'Romantic', nationality: 'Hungarian', aliases: ['liszt', 'franz liszt'] },
   { slug: 'wagner', name: 'Richard Wagner', surname: 'Wagner', born: 1813, died: 1883, period: 'Romantic', nationality: 'German', aliases: ['wagner', 'richard wagner'] },
   { slug: 'verdi', name: 'Giuseppe Verdi', surname: 'Verdi', born: 1813, died: 1901, period: 'Romantic', nationality: 'Italian', aliases: ['verdi', 'giuseppe verdi'] },
+  { slug: 'suppe', name: 'Franz von Suppé', surname: 'Suppé', born: 1819, died: 1895, period: 'Romantic', nationality: 'Austrian', aliases: ['suppe', 'franz von suppe', 'von suppe'] },
+  { slug: 'offenbach', name: 'Jacques Offenbach', surname: 'Offenbach', born: 1819, died: 1880, period: 'Romantic', nationality: 'German-French', aliases: ['offenbach', 'jacques offenbach'] },
   { slug: 'franck', name: 'César Franck', surname: 'Franck', born: 1822, died: 1890, period: 'Romantic', nationality: 'Belgian-French', aliases: ['franck', 'cesar franck', 'césar franck'] },
-  { slug: 'smetana', name: 'Bedřich Smetana', surname: 'Smetana', born: 1824, died: 1884, period: 'Romantic', nationality: 'Czech', aliases: ['smetana', 'bedrich smetana', 'bedřich smetana'] },
+  { slug: 'smetana', name: 'Bedřich Smetana', surname: 'Smetana', born: 1824, died: 1884, period: 'Romantic', nationality: 'Czech', aliases: ['smetana', 'bedrich smetana', 'bedřich smetana', 'smetna'] },
   { slug: 'bruckner', name: 'Anton Bruckner', surname: 'Bruckner', born: 1824, died: 1896, period: 'Romantic', nationality: 'Austrian', aliases: ['bruckner'] },
   { slug: 'strauss-ii', name: 'Johann Strauss II', surname: 'Strauss II', born: 1825, died: 1899, period: 'Romantic', nationality: 'Austrian', aliases: ['johann strauss ii', 'johann strauss jr', 'johann strauss', 'j. strauss ii', 'j. strauss', 'j strauss'] },
+  { slug: 'rubinstein', name: 'Anton Rubinstein', surname: 'Rubinstein', born: 1829, died: 1894, period: 'Romantic', nationality: 'Russian', aliases: ['rubinstein', 'anton rubinstein'] },
   { slug: 'borodin', name: 'Alexander Borodin', surname: 'Borodin', born: 1833, died: 1887, period: 'Romantic', nationality: 'Russian', aliases: ['borodin', 'alexander borodin'] },
   { slug: 'brahms', name: 'Johannes Brahms', surname: 'Brahms', born: 1833, died: 1897, period: 'Romantic', nationality: 'German', aliases: ['brahms', 'johannes brahms'] },
   { slug: 'saint-saens', name: 'Camille Saint-Saëns', surname: 'Saint-Saëns', born: 1835, died: 1921, period: 'Romantic', nationality: 'French', aliases: ['saint-saens', 'saint saens', 'saint-saëns', 'camille saint-saens'] },
+  { slug: 'delibes', name: 'Léo Delibes', surname: 'Delibes', born: 1836, died: 1891, period: 'Romantic', nationality: 'French', aliases: ['delibes', 'leo delibes'] },
   { slug: 'bizet', name: 'Georges Bizet', surname: 'Bizet', born: 1838, died: 1875, period: 'Romantic', nationality: 'French', aliases: ['bizet'] },
   { slug: 'bruch', name: 'Max Bruch', surname: 'Bruch', born: 1838, died: 1920, period: 'Romantic', nationality: 'German', aliases: ['bruch'] },
   { slug: 'mussorgsky', name: 'Modest Mussorgsky', surname: 'Mussorgsky', born: 1839, died: 1881, period: 'Romantic', nationality: 'Russian', aliases: ['mussorgsky', 'moussorgsky'] },
   { slug: 'tchaikovsky', name: 'Pyotr Ilyich Tchaikovsky', surname: 'Tchaikovsky', born: 1840, died: 1893, period: 'Romantic', nationality: 'Russian', aliases: ['tchaikovsky', 'tschaikowsky', 'pyotr ilyich tchaikovsky', 'peter tchaikovsky'] },
   { slug: 'dvorak', name: 'Antonín Dvořák', surname: 'Dvořák', born: 1841, died: 1904, period: 'Romantic', nationality: 'Czech', aliases: ['dvorak', 'dvořák', 'antonin dvorak', 'antonín dvořák'] },
+  { slug: 'massenet', name: 'Jules Massenet', surname: 'Massenet', born: 1842, died: 1912, period: 'Romantic', nationality: 'French', aliases: ['massenet', 'jules massenet'] },
   { slug: 'grieg', name: 'Edvard Grieg', surname: 'Grieg', born: 1843, died: 1907, period: 'Romantic', nationality: 'Norwegian', aliases: ['grieg', 'edvard grieg'] },
   { slug: 'rimsky-korsakov', name: 'Nikolai Rimsky-Korsakov', surname: 'Rimsky-Korsakov', born: 1844, died: 1908, period: 'Romantic', nationality: 'Russian', aliases: ['rimsky-korsakov', 'rimsky korsakov', 'nikolai rimsky-korsakov'] },
   { slug: 'faure', name: 'Gabriel Fauré', surname: 'Fauré', born: 1845, died: 1924, period: 'Romantic', nationality: 'French', aliases: ['faure', 'fauré', 'gabriel faure'] },
@@ -295,6 +300,22 @@ for (const c of composers) {
 const bySlug = new Map(composers.map((c) => [c.slug, c]))
 
 /**
+ * Aliases as they may appear inside a longer string: whole names only, so
+ * 'bach' is not found in 'Offenbach'. Longest first, so 'johann strauss ii'
+ * wins over 'j. strauss'.
+ */
+const embedded = [...byAlias.entries()]
+  .filter(([alias]) => alias.length > 3)
+  .sort((a, b) => b[0].length - a[0].length)
+  .map(([alias, composer]) => ({
+    pattern: new RegExp(
+      `(?<!\\p{L})${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`,
+      'u',
+    ),
+    composer,
+  }))
+
+/**
  * Resolve a raw name from catalog metadata to a known composer. Handles exact
  * names, surnames, accented spellings and names embedded in a longer string
  * (e.g. 'Bach , Oboe Concerto in D minor').
@@ -304,14 +325,7 @@ export function findComposer(raw: string): Composer | undefined {
   if (!key) return undefined
   const direct = byAlias.get(key)
   if (direct) return direct
-  // Longest aliases first so 'johann strauss ii' wins over 'j. strauss'.
-  const candidates = [...byAlias.entries()]
-    .filter(([alias]) => alias.length > 3)
-    .sort((a, b) => b[0].length - a[0].length)
-  for (const [alias, composer] of candidates) {
-    if (key.includes(alias)) return composer
-  }
-  return undefined
+  return embedded.find(({ pattern }) => pattern.test(key))?.composer
 }
 
 export function composerBySlug(slug: string): Composer | undefined {

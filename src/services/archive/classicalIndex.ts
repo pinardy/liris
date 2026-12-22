@@ -269,7 +269,7 @@ export function resetClassicalIndex(): void {
 }
 
 /** Bump when parsing/normalisation or the cached shape changes. */
-const WORKS_CACHE_KEY = 'classical-works-v3'
+const WORKS_CACHE_KEY = 'classical-works-v4'
 
 /** Failures are cached WITH the works so a warm boot can still report the
  *  gaps the last fetch hit — otherwise failedCollections is always empty
